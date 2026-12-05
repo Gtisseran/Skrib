@@ -72,6 +72,8 @@ namespace Skrib
         // Kill switch for the reload feature: "Keep my version" stops the bar from returning
         // while the file keeps the timestamp it was dismissed for.
         private DateTime? _externalChangeDismissedAt;
+        // What the bar currently reports, so a language change can rebuild its sentence.
+        private ExternalChange.Decision _externalChangeDecision = ExternalChange.Decision.Ignore;
         private const int ExternalChangeCheckSeconds = 2;
         // Rejects files too large to edit smoothly in a plain TextBox (the re-wrap
         // and the caret scan are O(document)); 10 MB covers any realistic text note.
@@ -1164,12 +1166,16 @@ namespace Skrib
             UpdateMarkdownViewState();
             UpdateFormatText();
             ToolTipService.SetToolTip(FormatButton, S("format.title"));
-            ExternalReloadButton.Content = S("dialog.external.reload");
-            ExternalDismissButton.Content = S("dialog.external.keep");
-            // The bar's sentence is rebuilt when shown; a visible one would keep the old text.
+            // The bar's sentence and buttons are rebuilt when shown; a visible one would
+            // otherwise keep the old language until the next tick.
             if (ExternalChangeBar.Visibility == Visibility.Visible)
             {
-                ShowExternalChange(_isDirty ? ExternalChange.Decision.Warn : ExternalChange.Decision.OfferReload);
+                ShowExternalChange(_externalChangeDecision);
+            }
+            else
+            {
+                ExternalReloadButton.Content = S("dialog.external.reload");
+                ExternalDismissButton.Content = S("dialog.external.keep");
             }
         }
 
@@ -2146,8 +2152,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             try
             {
                 string? path = _currentFile?.Path;
-                var decision = ExternalChange.Decide(path,
-                    ExternalChange.IsNewerThanKnown(path, _knownWriteTimeUtc), _isDirty);
+                var decision = ExternalChange.DecideOnDisk(path, _knownWriteTimeUtc, _isDirty);
                 if (decision == ExternalChange.Decision.Ignore) return;
                 // No need to restore a sentence already on screen, and no flicker per tick.
                 if (ExternalChangeBar.Visibility == Visibility.Visible) return;
@@ -2163,11 +2168,20 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
 
         private void ShowExternalChange(ExternalChange.Decision decision)
         {
+            _externalChangeDecision = decision;
             string name = Path.GetFileName(_currentFile?.Path ?? string.Empty);
-            ExternalChangeText.Text = string.Format(S("dialog.external.body"), name) + " " +
-                (decision == ExternalChange.Decision.Warn
-                    ? S("dialog.external.loseChanges")
-                    : S("dialog.external.reloadPrompt"));
+            // A deleted file cannot be reloaded: the only safe ways out are saving elsewhere
+            // or keeping the editor's version. Both stay one click away.
+            ExternalChangeText.Text = decision == ExternalChange.Decision.WarnMissing
+                ? string.Format(S("dialog.external.missing"), name)
+                : string.Format(S("dialog.external.body"), name) + " " +
+                    (decision == ExternalChange.Decision.Warn
+                        ? S("dialog.external.loseChanges")
+                        : S("dialog.external.reloadPrompt"));
+            ExternalReloadButton.Content = decision == ExternalChange.Decision.WarnMissing
+                ? S("menu.saveAs")
+                : S("dialog.external.reload");
+            ExternalDismissButton.Content = S("dialog.external.keep");
             ExternalChangeBar.Visibility = Visibility.Visible;
         }
 
@@ -2177,6 +2191,14 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         {
             try
             {
+                // The file was deleted or renamed: there is nothing to reload, so the same
+                // button saves elsewhere instead of leaving the work without a home.
+                if (_externalChangeDecision == ExternalChange.Decision.WarnMissing)
+                {
+                    await SaveAsAsync();
+                    return;
+                }
+
                 ExternalChangeBar.Visibility = Visibility.Collapsed;
                 string? path = _currentFile?.Path;
                 if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;

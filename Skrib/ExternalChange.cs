@@ -4,11 +4,12 @@ using System.IO;
 namespace Skrib;
 
 /// <summary>
-/// Detects a rewrite of the open file by another program, so the editor can offer to reload
-/// the version on disk instead of overwriting it at the next save. The window compares the
-/// file's timestamp on a timer; this class holds the whole rule: what counts as a change, and
-/// what the editor should do about it. Deliberately free of any WinUI dependency so the rule
-/// stays verifiable headlessly (same contract as BackupFile / TextFileCodec).
+/// Detects a rewrite, a deletion or a rename of the open file by another program, so the editor
+/// can offer to reload (or to save elsewhere) instead of silently overwriting that work at the
+/// next save. The window compares the file's timestamp on a timer; this class holds the whole
+/// rule: what counts as a change, and what the editor should do about it. Deliberately free of
+/// any WinUI dependency so the rule stays verifiable headlessly (same contract as
+/// BackupFile / TextFileCodec).
 /// </summary>
 public static class ExternalChange
 {
@@ -17,7 +18,7 @@ public static class ExternalChange
     /// </summary>
     public enum Decision
     {
-        /// <summary>Nothing to do: no file, no change, or the file is gone.</summary>
+        /// <summary>Nothing to do: no file, no change, or nothing known to lose.</summary>
         Ignore,
 
         /// <summary>The file was rewritten and the editor can re-read it in place (not modified).</summary>
@@ -25,6 +26,9 @@ public static class ExternalChange
 
         /// <summary>The file changed while the document has unsaved edits: reloading would lose them.</summary>
         Warn,
+
+        /// <summary>The file is gone (deleted or renamed): saving would recreate it, so save elsewhere.</summary>
+        WarnMissing,
     }
 
     /// <summary>
@@ -50,24 +54,25 @@ public static class ExternalChange
     }
 
     /// <summary>
-    /// Whether <paramref name="path"/> changed after <paramref name="knownWriteTimeUtc"/>, the
+    /// Decision for one tick of the periodic check. <paramref name="knownWriteTimeUtc"/> is the
     /// timestamp of the version the editor holds. File systems store timestamps with a coarse
-    /// resolution, so a change within that same instant is the editor's own write; a file that
-    /// is gone is not a change to reload.
+    /// resolution, so a change within that same instant is the editor's own write. A file that
+    /// is gone is only worth reporting when a version of it was known: an untitled document, or
+    /// a file that never had a timestamp here, has nothing to lose.
     /// </summary>
-    public static bool IsNewerThanKnown(string? path, DateTime? knownWriteTimeUtc)
+    public static Decision DecideOnDisk(string? path, DateTime? knownWriteTimeUtc, bool isModified)
     {
+        if (string.IsNullOrWhiteSpace(path)) return Decision.Ignore;
         var last = WriteTimeUtc(path);
-        return last is not null && (knownWriteTimeUtc is null || last.Value > knownWriteTimeUtc.Value.AddMilliseconds(1));
-    }
-
-    /// <summary>
-    /// Action for a change: an unsaved document must be told, a saved one only asked to reload.
-    /// <paramref name="documentPath"/> is null for an untitled document.
-    /// </summary>
-    public static Decision Decide(string? documentPath, bool changed, bool isModified)
-    {
-        if (!changed || string.IsNullOrWhiteSpace(documentPath)) return Decision.Ignore;
+        if (last is null)
+        {
+            return knownWriteTimeUtc is null ? Decision.Ignore : Decision.WarnMissing;
+        }
+        if (knownWriteTimeUtc is not null
+            && last.Value <= knownWriteTimeUtc.Value.AddMilliseconds(1))
+        {
+            return Decision.Ignore;
+        }
         return isModified ? Decision.Warn : Decision.OfferReload;
     }
 

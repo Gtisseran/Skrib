@@ -114,6 +114,7 @@ public static class UiStrings
         new("dialog.external.body", "{0} was changed by another program.", "{0} a été modifié par un autre programme.", "{0} fue modificado por otro programa."),
         new("dialog.external.reloadPrompt", "Reload the version on disk?", "Recharger la version du disque ?", "¿Recargar la versión del disco?"),
         new("dialog.external.loseChanges", "Your unsaved changes will be lost. Reload anyway?", "Vos modifications non enregistrées seront perdues. Recharger quand même ?", "Tus cambios sin guardar se perderán. ¿Recargar de todos modos?"),
+        new("dialog.external.missing", "{0} was deleted or renamed by another program. Save your text to a new file.", "{0} a été supprimé ou renommé par un autre programme. Enregistrez votre texte dans un nouveau fichier.", "{0} se eliminó o se renombró desde otro programa. Guarda tu texto en un archivo nuevo."),
         new("dialog.external.keep", "Keep my version", "Garder ma version", "Conservar mi versión"),
         new("dialog.external.reload", "Reload", "Recharger", "Recargar"),
         new("dialog.draft.title", "Restore your draft?", "Restaurer votre brouillon ?", "¿Restaurar tu borrador?"),
