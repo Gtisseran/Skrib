@@ -1750,6 +1750,8 @@ namespace Skrib
                 _currentFile = null;
                 _isDirty = false;
                 ClearDraft();
+                // An untitled document is nothing to reopen: only the draft may survive.
+                ForgetSession();
                 // A fresh document saves in the default encoding and line endings again.
                 _currentFileEncoding = TextFileEncoding.Utf8NoBom;
                 _currentFileLineEnding = LineEnding.CrLf;
@@ -1907,6 +1909,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 TextFileCodec.Encode(Editor.Text, _currentFileEncoding, _currentFileLineEnding));
             _currentFile = file;
             AddToRecentFiles(file);
+            RememberSession(FindRecentToken(file.Path), file.Path);
             _isDirty = false;
             ClearDraft();
             UpdateTitle();
@@ -2076,6 +2079,86 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             {
                 Debug.Write($"Error offering the draft: {ex.Message}");
             }
+        }
+
+        #endregion
+
+        #region Session
+
+        /// <summary>
+        /// Reopens the document the previous session ended on. Called by a plain launch only:
+        /// a file named on the command line, by the association or by a second instance wins.
+        /// </summary>
+        public async Task<bool> ResumeLastSessionAsync()
+        {
+            ResumeSession.Entry? entry = null;
+            try
+            {
+                entry = ResumeSession.Parse(ApplicationData.Current.LocalSettings.Values["ResumeSession"] as string);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error loading the session: {ex.Message}");
+            }
+            if (entry is null) return false;
+
+            try
+            {
+                var file = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(entry.Token);
+                // The shared open path runs the usual size guard and encoding detection; it
+                // also records the file as the session (see RememberSession).
+                await OpenFileFromStorageFileAsync(file);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // Moved, deleted or no longer permitted: drop it and open an empty document.
+                // The notice waits for the window to be shown, and a missing file is nothing
+                // to report on every later launch.
+                Debug.Write($"Error reopening the last session: {ex.Message}");
+                ForgetSession();
+                // Off the UI thread: touching the path from the window thread can block on a
+                // disconnected network drive.
+                string name = await Task.Run(() => Path.GetFileName(entry.Path));
+                await ShowErrorAsync(S("resume.missing"),
+                    string.Format(S("resume.missingBody"), name));
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Records the document to reopen next launch, or forgets it for an untitled one.
+        /// </summary>
+        private void RememberSession(string? fileToken, string? filePath)
+        {
+            try
+            {
+                ResumeSession.Entry? current = ResumeSession.Parse(
+                    ApplicationData.Current.LocalSettings.Values["ResumeSession"] as string);
+                var next = ResumeSession.Next(current, fileToken, filePath);
+                if (ReferenceEquals(next, current))
+                {
+                    return;
+                }
+                if (next is null)
+                {
+                    ApplicationData.Current.LocalSettings.Values.Remove("ResumeSession");
+                }
+                else
+                {
+                    ApplicationData.Current.LocalSettings.Values["ResumeSession"] = ResumeSession.ToJson(next);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error remembering the session: {ex.Message}");
+            }
+        }
+
+        private void ForgetSession()
+        {
+            try { ApplicationData.Current.LocalSettings.Values.Remove("ResumeSession"); }
+            catch (Exception ex) { Debug.Write($"Error forgetting the session: {ex.Message}"); }
         }
 
         #endregion
@@ -2451,6 +2534,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
                 _currentFile = file;
                 AddToRecentFiles(file);
+                // The file just opened is the one the next plain launch reopens.
+                RememberSession(FindRecentToken(file.Path), file.Path);
                 SetEditorText(text);
             }
             catch (Exception ex)

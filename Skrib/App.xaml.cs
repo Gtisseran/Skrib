@@ -80,8 +80,11 @@ namespace Skrib
                     return;
                 }
 
-                // Plain launch: an unsaved draft from an earlier session is the only copy
-                // of that work, so it is offered instead of being left on disk unseen.
+                // Plain launch: reopen the document the previous session ended on, then offer
+                // anything it left behind (a newer backup, the draft of untitled work). A
+                // session that cannot be reopened reports it and falls back to an empty
+                // document, which the recovery prompt still covers.
+                await window.ResumeLastSessionAsync();
                 await window.OfferStartupRecoveryAsync();
             }
             catch (Exception ex)

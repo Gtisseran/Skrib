@@ -98,6 +98,17 @@ namespace Skrib
             }
         }
 
+        // FutureAccessList token of the file at <paramref name="path"/>, taken from the recent
+        // list AddToRecentFiles just updated. Add() hands its token back in no other way.
+        private string? FindRecentToken(string path)
+        {
+            foreach (var entry in LoadRecentFiles())
+            {
+                if (entry.Path == path) return entry.Token;
+            }
+            return null;
+        }
+
         // Rebuilds the "Recent files" submenu (hidden while the list is empty).
         private void UpdateRecentFilesMenu()
         {

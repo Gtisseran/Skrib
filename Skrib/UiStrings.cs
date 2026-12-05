@@ -33,6 +33,8 @@ public static class UiStrings
         new("menu.open", "Open...", "Ouvrir...", "Abrir..."),
         new("recent.title", "Recent files", "Fichiers récents", "Archivos recientes"),
         new("recent.clear", "Clear list", "Vider la liste", "Vaciar la lista"),
+        new("resume.missing", "The last session could not be reopened", "Impossible de rouvrir la dernière session", "No se pudo reabrir la última sesión"),
+        new("resume.missingBody", "Skrib could not reopen {0}. It will open an empty document.", "Skrib n'a pas pu rouvrir {0}. Un document vide sera ouvert.", "Skrib no pudo reabrir {0}. Se abrirá un documento vacío."),
         new("menu.save", "Save", "Enregistrer", "Guardar"),
         new("menu.saveAs", "Save As...", "Enregistrer sous...", "Guardar como..."),
         new("menu.restoreBackup", "Restore backup", "Restaurer la sauvegarde", "Restaurar la copia de seguridad"),
