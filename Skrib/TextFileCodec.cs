@@ -1,5 +1,5 @@
 using System;
-using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Skrib;
@@ -87,26 +87,26 @@ public static class TextFileCodec
         return result;
     }
 
-    // The ANSI fallback is the legacy system code page (GetACP); the code pages
-    // provider must be registered before .NET can resolve it.
+    // The ANSI fallback is the legacy *system* code page (GetACP), not a culture-derived
+    // one: Encoding.GetEncoding(0) is not a portable "system default" in .NET and the
+    // CultureInfo ANSI code page follows the user's UI culture instead. The code pages
+    // provider must be registered before .NET can resolve a legacy code page.
     private static Encoding ResolveAnsi()
     {
         try
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            return Encoding.GetEncoding(0);
-        }
-        catch (Exception)
-        {
-        }
-        try
-        {
-            return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage);
+            return Encoding.GetEncoding(GetACP());
         }
         catch (Exception)
         {
             // A machine without the legacy code pages must never fail to open or save.
-            return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            return Utf8Body;
         }
     }
+
+    // The system ANSI code page. Throws off Windows (the DllImport cannot bind), which
+    // the caller turns into the UTF-8 fallback.
+    [DllImport("kernel32.dll")]
+    private static extern int GetACP();
 }

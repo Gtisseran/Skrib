@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using Skrib;
 
@@ -5,6 +6,27 @@ namespace Skrib.Tests;
 
 public class TextFileCodecTests
 {
+    // The real system ANSI code page, the one the codec must use for legacy files.
+    [DllImport("kernel32.dll")]
+    private static extern int GetACP();
+
+    [Fact]
+    public void Decode_InvalidUtf8_UsesTheSystemAnsiCodePage()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        // 0xE9 is invalid on its own in UTF-8, so the bytes take the ANSI path; the
+        // decoded text must match what the *system* code page produces (not UTF-8, and
+        // not a code page derived from the user's UI culture).
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var bytes = new byte[] { 0xE9, 0x41 };
+
+        var (text, encoding) = TextFileCodec.Decode(bytes);
+
+        Assert.Equal(TextFileEncoding.Ansi, encoding);
+        Assert.Equal(Encoding.GetEncoding(GetACP()).GetString(bytes), text);
+    }
+
     [Fact]
     public void Decode_Utf8Bom_IsDetectedAndStripped()
     {
