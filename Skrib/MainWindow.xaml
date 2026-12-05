@@ -323,6 +323,35 @@
                 </StackPanel>
             </Border>
 
+            <!--
+                Realtime reload: shown when another program rewrites the open file, so the
+                change is never overwritten by the next save without the user seeing it.
+            -->
+            <Border x:Name="ExternalChangeBar" Grid.Row="1" Visibility="Collapsed"
+                    MaxWidth="640" HorizontalAlignment="Center"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="8,4">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE7BA;" FontSize="14" VerticalAlignment="Center"
+                              Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" x:Name="ExternalChangeText" Text="" FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button x:Name="ExternalReloadButton" Click="ExternalReload_Click" Padding="8,4"
+                                VerticalAlignment="Center" Content="Recharger" />
+                        <Button x:Name="ExternalDismissButton" Click="ExternalDismiss_Click" Padding="8,4"
+                                VerticalAlignment="Center" Content="Garder ma version" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <TextBox x:Name="Editor" Grid.Row="2" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="14" PlaceholderText="Commencez à écrire…" TextChanged="Editor_TextChanged" SelectionChanged="Editor_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.HorizontalScrollMode="Enabled">
                 <TextBox.Resources>
                     <!-- Opaque editor background colors: keep in sync with the

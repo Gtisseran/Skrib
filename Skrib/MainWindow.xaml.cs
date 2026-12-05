@@ -65,6 +65,13 @@ namespace Skrib
         // Qualified: Windows.System (imported above) exposes a DispatcherQueueTimer of its own.
         private Microsoft.UI.Dispatching.DispatcherQueueTimer? _draftTimer;
         private const int DraftIntervalSeconds = 5;
+        // Realtime subscription to the open file: reports a rewrite by another program.
+        private readonly FileWatcher _fileWatcher = new();
+        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _externalChangeTimer;
+        // Kill switch for the reload feature: "Keep my version" stops the bar from returning
+        // on every tick until the user saves or opens something else.
+        private bool _externalChangeDismissed;
+        private const int ExternalChangeCheckSeconds = 2;
         // Rejects files too large to edit smoothly in a plain TextBox (the re-wrap
         // and the caret scan are O(document)); 10 MB covers any realistic text note.
         private const long MaxOpenFileBytes = 10L * 1024 * 1024;
@@ -106,6 +113,7 @@ namespace Skrib
             UpdateWordWrapState();
             Editor.Loaded += Editor_Loaded;
             StartDraftTimer();
+            StartExternalChangeTimer();
             _isInitialized = true;
         }
 
@@ -1155,6 +1163,13 @@ namespace Skrib
             UpdateMarkdownViewState();
             UpdateFormatText();
             ToolTipService.SetToolTip(FormatButton, S("format.title"));
+            ExternalReloadButton.Content = S("dialog.external.reload");
+            ExternalDismissButton.Content = S("dialog.external.keep");
+            // The bar's sentence is rebuilt when shown; a visible one would keep the old text.
+            if (ExternalChangeBar.Visibility == Visibility.Visible)
+            {
+                ShowExternalChange(_isDirty ? ExternalChange.Decision.Warn : ExternalChange.Decision.OfferReload);
+            }
         }
 
         #endregion
@@ -1752,6 +1767,7 @@ namespace Skrib
                 ClearDraft();
                 // An untitled document is nothing to reopen: only the draft may survive.
                 ForgetSession();
+                WatchCurrentFile();
                 // A fresh document saves in the default encoding and line endings again.
                 _currentFileEncoding = TextFileEncoding.Utf8NoBom;
                 _currentFileLineEnding = LineEnding.CrLf;
@@ -1910,6 +1926,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             _currentFile = file;
             AddToRecentFiles(file);
             RememberSession(FindRecentToken(file.Path), file.Path);
+            // A save is not an external change: re-subscribe without reporting it.
+            WatchCurrentFile();
             _isDirty = false;
             ClearDraft();
             UpdateTitle();
@@ -2079,6 +2097,95 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             {
                 Debug.Write($"Error offering the draft: {ex.Message}");
             }
+        }
+
+        #endregion
+
+        #region External changes
+
+        // The watcher only records "the file was touched": this timer does the deciding on the
+        // UI thread every couple of seconds, so a burst of writes from a sync client prompts
+        // once instead of once per write.
+        private void StartExternalChangeTimer()
+        {
+            _externalChangeTimer = DispatcherQueue.CreateTimer();
+            _externalChangeTimer.Interval = TimeSpan.FromSeconds(ExternalChangeCheckSeconds);
+            _externalChangeTimer.Tick += (_, _) => CheckExternalChange();
+            _externalChangeTimer.Start();
+        }
+
+        // Subscribes to the file just opened (a saved document has no path to watch).
+        private void WatchCurrentFile()
+        {
+            _externalChangeDismissed = false;
+            ExternalChangeBar.Visibility = Visibility.Collapsed;
+            _fileWatcher.Watch(_currentFile?.Path);
+        }
+
+        private void CheckExternalChange()
+        {
+            try
+            {
+                if (_externalChangeDismissed || _fileWatcher.LastExternalChange is null) return;
+                string? path = _currentFile?.Path;
+                var decision = ExternalChange.Decide(path, true, _isDirty);
+                if (decision == ExternalChange.Decision.Ignore) return;
+                // Show once per change: the next tick must not re-open the bar the user closed.
+                _externalChangeDismissed = true;
+                ShowExternalChange(decision);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error handling an external change: {ex.Message}");
+            }
+        }
+
+        private void ShowExternalChange(ExternalChange.Decision decision)
+        {
+            string name = Path.GetFileName(_currentFile?.Path ?? string.Empty);
+            ExternalChangeText.Text = string.Format(S("dialog.external.body"), name) + " " +
+                (decision == ExternalChange.Decision.Warn
+                    ? S("dialog.external.loseChanges")
+                    : S("dialog.external.reloadPrompt"));
+            ExternalChangeBar.Visibility = Visibility.Visible;
+        }
+
+        // Re-reads the file into the editor. The file's own encoding and line endings win, as
+        // when it is opened; the document comes back unmodified, like a fresh open.
+        private async void ExternalReload_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                ExternalChangeBar.Visibility = Visibility.Collapsed;
+                string? path = _currentFile?.Path;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+
+                byte[] bytes = await Task.Run(() => File.ReadAllBytes(path));
+                var (text, encoding) = TextFileCodec.Decode(bytes);
+                if (ExternalChange.IsSameText(text, Editor.Text))
+                {
+                    // Nothing actually changed: keep the undo history and the caret.
+                    return;
+                }
+                _currentFileEncoding = encoding;
+                _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
+                SetEditorText(text);
+                UpdateFormatText();
+                // The version just read is the one now on screen: changes from here on are new.
+                _fileWatcher.ClearPendingChange();
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(S("error.readFile"), ex.Message);
+            }
+        }
+
+        // The editor's version stays: the next save replaces the other program's work, which is
+        // the user's explicit choice here.
+        private void ExternalDismiss_Click(object sender, RoutedEventArgs e)
+        {
+            ExternalChangeBar.Visibility = Visibility.Collapsed;
+            _externalChangeDismissed = true;
         }
 
         #endregion
@@ -2536,6 +2643,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 AddToRecentFiles(file);
                 // The file just opened is the one the next plain launch reopens.
                 RememberSession(FindRecentToken(file.Path), file.Path);
+                // Outside edits to this document are reported from now on.
+                WatchCurrentFile();
                 SetEditorText(text);
             }
             catch (Exception ex)

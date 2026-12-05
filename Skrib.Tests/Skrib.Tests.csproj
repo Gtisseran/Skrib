@@ -43,6 +43,8 @@
     <Compile Include="..\Skrib\WindowPlacement.cs" Link="WindowPlacement.cs" />
     <Compile Include="..\Skrib\PlainTextClipboard.cs" Link="PlainTextClipboard.cs" />
     <Compile Include="..\Skrib\ResumeSession.cs" Link="ResumeSession.cs" />
+    <Compile Include="..\Skrib\FileWatcher.cs" Link="FileWatcher.cs" />
+    <Compile Include="..\Skrib\ExternalChange.cs" Link="ExternalChange.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->
