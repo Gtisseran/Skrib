@@ -3,7 +3,8 @@ namespace Skrib;
 /// <summary>
 /// First-run defaults used when the user has no settings file yet.
 /// Deliberately free of any WinUI dependency so the rules stay verifiable headlessly.
-/// The XAML defaults (BackdropComboBox, EditorBgToggle) must stay in sync with these values.
+/// The XAML defaults (BackdropComboBox, EditorBgToggle, SpellCheckToggle) must stay in sync
+/// with these values.
 /// </summary>
 public static class SettingsDefaults
 {
@@ -18,4 +19,10 @@ public static class SettingsDefaults
     /// instead of showing the window backdrop through it.
     /// </summary>
     public const bool EditorTransparent = false;
+
+    /// <summary>
+    /// Spell check is off on first launch: an editor for plain notes and Markdown should not
+    /// underline technical words, names and links without being asked to.
+    /// </summary>
+    public const bool SpellCheck = false;
 }

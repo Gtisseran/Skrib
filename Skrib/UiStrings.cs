@@ -86,6 +86,8 @@ public static class UiStrings
         new("settings.section.editor", "Editor", "Éditeur", "Editor"),
         new("settings.wordWrap.title", "Word wrap", "Retour automatique à la ligne", "Ajuste de línea"),
         new("settings.wordWrap.desc", "Wrap long lines of text to fit the window width", "Renvoyer automatiquement le texte à la ligne", "Ajusta las líneas largas de texto al ancho de la ventana"),
+        new("settings.spellCheck.title", "Spell check", "Vérification orthographique", "Corrección ortográfica"),
+        new("settings.spellCheck.desc", "Mark misspelled words while typing", "Signaler les fautes d'orthographe pendant la saisie", "Marca las palabras mal escritas mientras escribes"),
         new("settings.editorBg.title", "Text area background", "Fond de la zone de texte", "Fondo del área de texto"),
         new("settings.editorBg.desc", "Show the app background behind the text", "Afficher l'arrière-plan de l'application derrière le texte", "Mostrar el fondo de la aplicación detrás del texto"),
         new("editor.placeholder", "Start writing…", "Commencez à écrire…", "Empieza a escribir…"),

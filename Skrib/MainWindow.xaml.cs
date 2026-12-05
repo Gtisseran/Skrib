@@ -95,6 +95,7 @@ namespace Skrib
             ApplySavedLanguage();
             UpdateRecentFilesMenu();
             ApplySavedWordWrap();
+            ApplySavedSpellCheck();
             ApplySavedEditorFontSize();
             ApplySavedEditorBg();
             UpdateAboutVersion();
@@ -1024,6 +1025,8 @@ namespace Skrib
             SectionEditorTitle.Text = S("settings.section.editor");
             WordWrapTitle.Text = S("settings.wordWrap.title");
             WordWrapDesc.Text = S("settings.wordWrap.desc");
+            SpellCheckTitle.Text = S("settings.spellCheck.title");
+            SpellCheckDesc.Text = S("settings.spellCheck.desc");
             EditorBgTitle.Text = S("settings.editorBg.title");
             EditorBgDesc.Text = S("settings.editorBg.desc");
 
@@ -1039,6 +1042,7 @@ namespace Skrib
             UpdateTitle();
             UpdateCaretInfo();
             UpdateWordWrapState();
+            UpdateSpellCheckState();
             UpdateEditorBgState();
             UpdateMarkdownViewState();
             UpdateFormatText();
@@ -1081,6 +1085,45 @@ namespace Skrib
         {
             bool isOn = WordWrapToggle != null && WordWrapToggle.IsOn;
             WordWrapStateText.Text = isOn ? S("common.on") : S("common.off");
+        }
+
+        // Spell check stays off until the user asks for it (see SettingsDefaults.SpellCheck):
+        // the TextBox then underlines misspelled words on its own, with the system spell checker.
+        private void ApplySavedSpellCheck()
+        {
+            bool enabled = SettingsDefaults.SpellCheck;
+            try
+            {
+                var v = ApplicationData.Current.LocalSettings.Values["SpellCheck"];
+                if (v is bool on) enabled = on;
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error loading spell check setting: {ex.Message}");
+            }
+
+            SpellCheckToggle.IsOn = enabled;
+            Editor.IsSpellCheckEnabled = enabled;
+            // The alternative suggestions and the add-to-dictionary entry follow the toggle;
+            // the autocorrect menu stays off so the editor never rewrites what was typed.
+            Editor.IsTextPredictionEnabled = false;
+            UpdateSpellCheckState();
+        }
+
+        private void SpellCheckToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!_isInitialized) return;
+            Editor.IsSpellCheckEnabled = SpellCheckToggle.IsOn;
+            try { ApplicationData.Current.LocalSettings.Values["SpellCheck"] = SpellCheckToggle.IsOn; }
+            catch (Exception ex) { Debug.Write($"Error saving spell check setting: {ex.Message}"); }
+            UpdateSpellCheckState();
+        }
+
+        // Keeps the spell check state label in sync (same fixed width as word wrap).
+        private void UpdateSpellCheckState()
+        {
+            bool isOn = SpellCheckToggle != null && SpellCheckToggle.IsOn;
+            SpellCheckStateText.Text = isOn ? S("common.on") : S("common.off");
         }
 
 
