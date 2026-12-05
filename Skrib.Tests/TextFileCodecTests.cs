@@ -4,6 +4,28 @@ using Skrib;
 
 namespace Skrib.Tests;
 
+public class TextFileCodecLabelTests
+{
+    /// <summary>
+    /// The status-bar label names what the next save will write: it must never fall through
+    /// to a generic "UTF-8" for another encoding, nor to "CRLF" for another line ending.
+    /// </summary>
+    [Fact]
+    public void Describe_GivesADistinctLabelPerEncodingAndLineEnding()
+    {
+        var encodings = Enum.GetValues<TextFileEncoding>().Select(TextFileCodec.Describe).ToList();
+        Assert.Equal(encodings.Count, encodings.Distinct().Count());
+        Assert.Equal("UTF-8", TextFileCodec.Describe(TextFileEncoding.Utf8NoBom));
+        Assert.Equal("ANSI", TextFileCodec.Describe(TextFileEncoding.Ansi));
+
+        var endings = Enum.GetValues<LineEnding>().Select(TextFileCodec.Describe).ToList();
+        Assert.Equal(endings.Count, endings.Distinct().Count());
+        Assert.Equal("CRLF", TextFileCodec.Describe(LineEnding.CrLf));
+        Assert.Equal("LF", TextFileCodec.Describe(LineEnding.Lf));
+        Assert.Equal("CR", TextFileCodec.Describe(LineEnding.Cr));
+    }
+}
+
 public class TextFileCodecTests
 {
     // The real system ANSI code page, the one the codec must use for legacy files.

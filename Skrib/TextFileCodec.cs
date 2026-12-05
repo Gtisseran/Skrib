@@ -143,6 +143,35 @@ public static class TextFileCodec
         return result.ToString();
     }
 
+    /// <summary>
+    /// Short label for the encoding shown in the status bar: "UTF-8", "UTF-8 BOM", "UTF-16 LE",
+    /// "UTF-16 BE", "ANSI". Free of any WinUI dependency, like the rest of the codec.
+    /// </summary>
+    public static string Describe(TextFileEncoding encoding)
+    {
+        return encoding switch
+        {
+            TextFileEncoding.Utf8Bom => "UTF-8 BOM",
+            TextFileEncoding.Utf16Le => "UTF-16 LE",
+            TextFileEncoding.Utf16Be => "UTF-16 BE",
+            TextFileEncoding.Ansi => "ANSI",
+            _ => "UTF-8",
+        };
+    }
+
+    /// <summary>
+    /// Short label for the line-ending convention shown in the status bar: "CRLF", "LF" or "CR".
+    /// </summary>
+    public static string Describe(LineEnding lineEnding)
+    {
+        return lineEnding switch
+        {
+            LineEnding.Lf => "LF",
+            LineEnding.Cr => "CR",
+            _ => "CRLF",
+        };
+    }
+
     private static bool StartsWith(byte[] bytes, byte[] prefix)
     {
         if (bytes.Length < prefix.Length) return false;

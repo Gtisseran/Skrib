@@ -58,6 +58,12 @@ namespace Skrib
         // save time: the TextBox normalises every break to CR, so writing Editor.Text raw
         // would turn an LF file into CRLF on the first save.
         private LineEnding _currentFileLineEnding = LineEnding.CrLf;
+        // Draft of the document as it is edited, kept outside the document's folder so an
+        // untitled note or a closed-without-saving document survives a crash.
+        private readonly string _draftFolder = ApplicationData.Current.LocalFolder.Path;
+        // Qualified: Windows.System (imported above) exposes a DispatcherQueueTimer of its own.
+        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _draftTimer;
+        private const int DraftIntervalSeconds = 5;
         // Rejects files too large to edit smoothly in a plain TextBox (the re-wrap
         // and the caret scan are O(document)); 10 MB covers any realistic text note.
         private const long MaxOpenFileBytes = 10L * 1024 * 1024;
@@ -93,8 +99,10 @@ namespace Skrib
             ApplySavedEditorBg();
             UpdateAboutVersion();
             UpdateCaretInfo();
+            UpdateFormatText();
             UpdateWordWrapState();
             Editor.Loaded += Editor_Loaded;
+            StartDraftTimer();
             _isInitialized = true;
         }
 
@@ -1006,6 +1014,8 @@ namespace Skrib
             UpdateWordWrapState();
             UpdateEditorBgState();
             UpdateMarkdownViewState();
+            UpdateFormatText();
+            ToolTipService.SetToolTip(FormatButton, S("format.title"));
         }
 
         #endregion
@@ -1388,6 +1398,7 @@ namespace Skrib
                 _cachedMatches = null;
                 UpdateSearchCount();
             }
+            UpdateFormatText();
         }
 
         private void Editor_SelectionChanged(object sender, RoutedEventArgs e)
@@ -1437,6 +1448,119 @@ namespace Skrib
                 CaretInfoText.Text = $"{string.Format(S("status.lnCol"), line, col)} | {text.Length} {countLabel}";
         }
 
+        #region Encoding and Line Endings
+
+        // Shows the encoding and line-ending conventions of the open file, which are applied
+        // again at every save (see TextFileCodec): without them the user cannot tell what the
+        // next save will write.
+        private void UpdateFormatText()
+        {
+            if (FormatText == null) return;
+            FormatText.Text = TextFileCodec.Describe(_currentFileEncoding)
+                + " \u00B7 " + TextFileCodec.Describe(_currentFileLineEnding);
+        }
+
+        private void FormatButton_Click(object sender, RoutedEventArgs e)
+        {
+            ShowFormatMenuAsync();
+        }
+
+        // Converts the document to the chosen encoding and line endings. Nothing is written
+        // here: the choice is applied by the next save (Format save), which also keeps the
+        // current version as the .bak, so a conversion is never one-way.
+        private void ShowFormatMenuAsync()
+        {
+            try
+            {
+                if (this.Content?.XamlRoot == null) return;
+                var flyout = new MenuFlyout();
+
+                foreach (var encoding in new[]
+                {
+                    TextFileEncoding.Utf8NoBom, TextFileEncoding.Utf8Bom, TextFileEncoding.Utf16Le,
+                    TextFileEncoding.Utf16Be, TextFileEncoding.Ansi
+                })
+                {
+                    var item = new ToggleMenuFlyoutItem
+                    {
+                        Text = encoding == TextFileEncoding.Ansi ? S("format.system") : TextFileCodec.Describe(encoding),
+                        IsChecked = encoding == _currentFileEncoding,
+                        Tag = encoding,
+                    };
+                    item.Click += FormatEncoding_Click;
+                    flyout.Items.Add(item);
+                }
+
+                flyout.Items.Add(new MenuFlyoutSeparator());
+
+                foreach (var lineEnding in new[] { LineEnding.CrLf, LineEnding.Lf, LineEnding.Cr })
+                {
+                    var item = new ToggleMenuFlyoutItem
+                    {
+                        Text = TextFileCodec.Describe(lineEnding),
+                        IsChecked = lineEnding == _currentFileLineEnding,
+                        Tag = lineEnding,
+                    };
+                    item.Click += FormatLineEnding_Click;
+                    flyout.Items.Add(item);
+                }
+
+                flyout.Items.Add(new MenuFlyoutSeparator());
+                // Explains the menu: the choices above only take effect on save.
+                flyout.Items.Add(new MenuFlyoutItem { Text = S("format.hint"), IsEnabled = false });
+                var saveAs = new MenuFlyoutItem { Text = S("format.convert") };
+                saveAs.Click += (_, _) => { _ = SaveConvertedAsync(); };
+                flyout.Items.Add(saveAs);
+
+                flyout.ShowAt(FormatButton);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error showing the format menu: {ex.Message}");
+            }
+        }
+
+        private void FormatEncoding_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is ToggleMenuFlyoutItem item && item.Tag is TextFileEncoding encoding)
+            {
+                _currentFileEncoding = encoding;
+                // The document now saves differently from what is on disk.
+                _isDirty = true;
+                UpdateFormatText();
+                UpdateTitle();
+            }
+        }
+
+        private void FormatLineEnding_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is ToggleMenuFlyoutItem item && item.Tag is LineEnding lineEnding)
+            {
+                _currentFileLineEnding = lineEnding;
+                _isDirty = true;
+                UpdateFormatText();
+                UpdateTitle();
+            }
+        }
+
+        // Saves the document with the chosen encoding and line endings. The original file is
+        // replaced (SaveAsync writes through SafeFileWriter, which keeps the previous version
+        // as .bak); only Save As may open a picker, and only for an untitled document.
+        private async Task SaveConvertedAsync()
+        {
+            try
+            {
+                if (_currentFile != null) await SaveAsync();
+                else await SaveAsAsync();
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(S("error.save"), ex.Message);
+            }
+        }
+
+        #endregion
+
         private async void NewFile_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -1445,9 +1569,11 @@ namespace Skrib
                 SetEditorText(string.Empty);
                 _currentFile = null;
                 _isDirty = false;
+                ClearDraft();
                 // A fresh document saves in the default encoding and line endings again.
                 _currentFileEncoding = TextFileEncoding.Utf8NoBom;
                 _currentFileLineEnding = LineEnding.CrLf;
+                UpdateFormatText();
                 UpdateTitle();
                 UpdateCaretInfo();
             }
@@ -1564,6 +1690,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 return await SaveAsAsync();
             }
             _isDirty = false;
+            // The text is on disk now: the draft has nothing left to recover.
+            ClearDraft();
             UpdateTitle();
             return true;
         }
@@ -1600,6 +1728,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             _currentFile = file;
             AddToRecentFiles(file);
             _isDirty = false;
+            ClearDraft();
             UpdateTitle();
             return true;
         }
@@ -1668,6 +1797,108 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 await ShowErrorAsync(S("error.restoreBackup"), ex.Message);
             }
         }
+
+        #region Draft
+
+        // Keeps a draft of the edited text. The timer runs on the UI thread, so the editor
+        // text is read and written without touching another thread's XAML state, and it ticks
+        // on idle time rather than on input: typing never reaches the disk.
+        private void StartDraftTimer()
+        {
+            _draftTimer = DispatcherQueue.CreateTimer();
+            _draftTimer.Interval = TimeSpan.FromSeconds(DraftIntervalSeconds);
+            _draftTimer.Tick += (_, _) => SaveDraft();
+            _draftTimer.Start();
+        }
+
+        // Keeps a draft of the edited text. The timer runs on the UI thread, so the editor
+        // text is read and written without touching another thread's XAML state.
+        // Startup prompt shared by every launch shape (.txt/.md association, command line, plain
+        // launch): the newer-backup offer only makes sense for a document opened by the launch,
+        // the draft offer for the untitled work it would otherwise hide.
+        public async Task OfferStartupRecoveryAsync()
+        {
+            await OfferBackupRestoreAsync();
+            await OfferDraftRestoreAsync();
+        }
+
+        // Writes the draft only for a document that has no path: once a document is saved,
+        // its own file (and its .bak) already holds the work, so a draft would be a second
+        // copy written for nothing. An empty document has nothing to recover either.
+        // Called only on idle boundaries — the timer tick and the startup prompt — never from
+        // the typing path (Editor_TextChanged): a disk write must not run per keystroke.
+        private void SaveDraft()
+        {
+            try
+            {
+                if (!DraftFile.ShouldWrite(Editor.Text, _currentFile != null, _isDirty)) return;
+                DraftFile.Write(_draftFolder, Editor.Text);
+            }
+            catch (Exception ex)
+            {
+                // Losing the draft is not a reason to interrupt the user's writing.
+                Debug.Write($"Error writing the draft: {ex.Message}");
+            }
+        }
+
+        private void ClearDraft()
+        {
+            try { DraftFile.Delete(_draftFolder); }
+            catch (Exception ex) { Debug.Write($"Error deleting the draft: {ex.Message}"); }
+        }
+
+        // Startup prompt: offers the draft of an untitled document. The timer ticks at most
+        // DraftIntervalSeconds ago, so the text lost to a crash is at most that fresh. The
+        // draft only enters the editor: nothing is written until the user saves.
+        public async Task OfferDraftRestoreAsync()
+        {
+            try
+            {
+                _draftTimer?.Stop();
+                SaveDraft();
+                string? draft = DraftFile.Read(_draftFolder);
+                _draftTimer?.Start();
+                if (!DraftFile.ShouldOffer(draft, Editor.Text))
+                {
+                    ClearDraft();
+                    return;
+                }
+                if (this.Content?.XamlRoot == null)
+                {
+                    return;
+                }
+
+                var dialog = new ContentDialog
+                {
+                    Title = S("dialog.draft.title"),
+                    Content = string.Format(S("dialog.draft.body"), S("doc.unsavedDocument")),
+                    PrimaryButtonText = S("dialog.draft.open"),
+                    CloseButtonText = S("dialog.draft.discard"),
+                    DefaultButton = ContentDialogButton.Primary,
+                    RequestedTheme = LoadTheme(),
+                    XamlRoot = this.Content.XamlRoot
+                };
+                bool restore = await dialog.ShowAsync() == ContentDialogResult.Primary;
+                if (!restore)
+                {
+                    // Discarded on purpose: the draft must not be offered again.
+                    ClearDraft();
+                    return;
+                }
+
+                SetEditorText(draft!);
+                // Like a restored backup, the draft is not on disk: it stays modified until
+                // the user saves it.
+                _isDirty = true;
+                UpdateTitle();
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error offering the draft: {ex.Message}");
+            }
+        }
+
+        #endregion
 
         private async Task<bool> AskSaveIfNeededAsync()
         {
@@ -1808,6 +2039,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             Editor.Focus(FocusState.Programmatic);
         }
 
+        // Informational dialog: same chrome as the error dialog, without an error title.
         private async Task ShowErrorAsync(string title, string message)
         {
             // ContentDialog requires a valid XamlRoot; skip if the window is not ready yet.
