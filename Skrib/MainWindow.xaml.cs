@@ -1619,10 +1619,12 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             await Task.Run(() => SafeFileWriter.Write(path, bytes));
         }
 
-        // Startup prompt: a document named on the command line has a backup written after it,
-        // so the backup holds work the document never received (the save was interrupted, or
-        // the document was replaced from elsewhere). The backup is only read into the editor,
-        // like the Restore backup command: nothing reaches the disk until the user saves.
+        // Startup prompt, run after a launch opened a document: when that document's backup
+        // was written after it, the backup holds work the document never received (the save
+        // was interrupted, or the document was replaced from elsewhere). Returns untouched
+        // when the backup is not newer, which is the case after every ordinary save. The
+        // backup is only read into the editor, like the Restore backup command: nothing
+        // reaches the disk until the user saves.
         public async Task OfferBackupRestoreAsync()
         {
             try

@@ -67,6 +67,19 @@ public class BackupFileTests : IDisposable
     }
 
     [Fact]
+    public void IsNewerThanDocument_IsFalseAfterASave_GivingNoStartupPrompt()
+    {
+        // The ordinary open path: SafeFileWriter dates the document at the save, so a launch
+        // that opens it afterwards must not offer the backup of the version just replaced.
+        SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("original"));
+        SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("replaced"));
+        File.SetLastWriteTimeUtc(FilePath, new DateTime(2026, 1, 1, 11, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(BackupFile.GetPath(FilePath), new DateTime(2026, 1, 1, 10, 59, 0, DateTimeKind.Utc));
+
+        Assert.False(BackupFile.IsNewerThanDocument(FilePath));
+    }
+
+    [Fact]
     public void IsNewerThanDocument_IsFalseWithoutABackupOrAPath()
     {
         SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("only"));
@@ -74,23 +87,6 @@ public class BackupFileTests : IDisposable
         Assert.False(BackupFile.IsNewerThanDocument(FilePath));
         Assert.False(BackupFile.IsNewerThanDocument(null));
         Assert.False(BackupFile.IsNewerThanDocument(Path.Combine(_directory, "moved-away.md")));
-    }
-
-    [Theory]
-    [InlineData(new[] { "notes.md", "--offer-backup" }, true)]
-    [InlineData(new[] { "--OFFER-BACKUP", "notes.md" }, true)]
-    [InlineData(new[] { "notes.md" }, false)]
-    [InlineData(new string[0], false)]
-    [InlineData(new[] { "--offer-backup=1" }, false)]
-    public void WantsOffer_MatchesOnlyTheExactFlag(string[] args, bool expected)
-    {
-        Assert.Equal(expected, BackupFile.WantsOffer(args));
-    }
-
-    [Fact]
-    public void WantsOffer_IsFalseWithoutArguments()
-    {
-        Assert.False(BackupFile.WantsOffer(null));
     }
 
     [Fact]

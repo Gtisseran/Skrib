@@ -41,9 +41,10 @@ public static class BackupFile
     }
 
     /// <summary>
-    /// True when the backup was written after the document, i.e. the document holds newer
-    /// work than the backup ever saw, so offering the backup at startup would propose going
-    /// back to an older version and the prompt is pointless.
+    /// True when the backup was written after the document, i.e. the backup holds work the
+    /// document never received, so a launch that opens this document should offer to restore
+    /// it. False when the backup is older or as old as the document (the normal case after a
+    /// save), where proposing it would go back to a version the document already replaced.
     /// </summary>
     public static bool IsNewerThanDocument(string? documentPath)
     {
@@ -68,28 +69,6 @@ public static class BackupFile
         {
             return false;
         }
-    }
-
-    /// <summary>
-    /// The command-line argument that opens a document and asks whether to restore it from an
-    /// older backup. Opening a backup directly is not allowed (the restore reads it as the
-    /// backup of the document it names), hence the explicit flag. Without the matching path,
-    /// "--offer-backup" is an ordinary argument nothing acts on.
-    /// </summary>
-    public const string OfferRestoreFlag = "--offer-backup";
-
-    /// <summary>True when <paramref name="args"/> asks for the startup restore prompt.</summary>
-    public static bool WantsOffer(string[]? args)
-    {
-        if (args is null) return false;
-        foreach (string arg in args)
-        {
-            if (string.Equals(arg, OfferRestoreFlag, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// <summary>
