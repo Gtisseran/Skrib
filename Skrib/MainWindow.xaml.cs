@@ -87,6 +87,7 @@ namespace Skrib
                 dragEnded: UnpinResizeWrapping);
             InitializeContextMenu();
             SetMinimumWindowSize();
+            RestoreWindowPlacement();
             SetWindowIcon();
             RegisterWindowClosing();
             RegisterFileDrop();
@@ -440,6 +441,94 @@ namespace Skrib
             }
         }
 
+        #region Window Placement
+
+        // Reopens the window as it was closed: size, position and maximized state. The size
+        // and position are fitted to the display the window lands on, so a geometry saved on
+        // a bigger screen stays fully visible; a missing or unusable setting keeps the
+        // default window.
+        private void RestoreWindowPlacement()
+        {
+            var appWindow = GetAppWindow();
+            if (appWindow is null || appWindow.Presenter is not OverlappedPresenter presenter)
+            {
+                return;
+            }
+
+            WindowPlacement.Placement? placement = null;
+            try
+            {
+                placement = WindowPlacement.Parse(ApplicationData.Current.LocalSettings.Values["WindowPlacement"] as string);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error loading the window placement: {ex.Message}");
+            }
+            if (placement is null) return;
+
+            try
+            {
+                // GetFromPoint picks the display the window will actually land on: the one
+                // under the remembered top-left corner, not the one holding most of it.
+                var displayArea = DisplayArea.GetFromPoint(
+                    new Windows.Graphics.PointInt32(placement.X, placement.Y),
+                    DisplayAreaFallback.Nearest);
+                var work = displayArea.WorkArea;
+                var (width, height) = WindowPlacement.FitToWorkArea(placement.Width, placement.Height, work.Width, work.Height);
+                var (x, y) = WindowPlacement.FitPosition(placement.X, placement.Y, width, height,
+                    work.X, work.Y, work.Width, work.Height);
+                appWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, width, height));
+                if (placement.IsMaximized)
+                {
+                    presenter.Maximize();
+                }
+            }
+            catch (Exception ex)
+            {
+                // A geometry that cannot be applied leaves the default window in place.
+                Debug.Write($"Error restoring the window placement: {ex.Message}");
+            }
+        }
+
+        // Records the geometry the window is closed with. GetWindowPlacement reports the
+        // normal (restore) bounds even while maximized, so maximizing and closing remembers
+        // both the maximized state and the size to go back to.
+        private void SaveWindowPlacement()
+        {
+            try
+            {
+                var appWindow = GetAppWindow();
+                if (appWindow is null) return;
+                bool maximized = appWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Maximized;
+                if (!NativeWindow.TryGetPlacement(WindowNative.GetWindowHandle(this), out var placement)) return;
+
+                var rect = placement.NormalPosition;
+                var saved = new WindowPlacement.Placement(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, maximized);
+                if (!WindowPlacement.IsUsable(saved)) return;
+                ApplicationData.Current.LocalSettings.Values["WindowPlacement"] = WindowPlacement.ToJson(saved);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error saving the window placement: {ex.Message}");
+            }
+        }
+
+        private AppWindow? GetAppWindow()
+        {
+            try
+            {
+                var hwnd = WindowNative.GetWindowHandle(this);
+                return AppWindow.GetFromWindowId(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd));
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error resolving the app window: {ex.Message}");
+                return null;
+            }
+        }
+
+        #endregion
+
         // Uses only AppWindow.SetIcon (no user32 P/Invoke, no icon handle leak).
         private void SetWindowIcon()
         {
@@ -499,6 +588,10 @@ namespace Skrib
         // prompt) from opening a second dialog or cancelling the confirmed close.
         private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
         {
+            // The geometry is recorded first, before any prompt can change (or stop) the
+            // close: the way the window is closed is what the next launch reopens.
+            SaveWindowPlacement();
+
             if (_closeConfirmed || !_isDirty) return;
 
             args.Cancel = true;
@@ -2062,6 +2155,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             if (!await AskSaveIfNeededAsync()) return;
             // The user already answered the save prompt: don't let the exit re-run it.
             _closeConfirmed = true;
+            // Application.Exit raises no Closing event: record the geometry here as well.
+            SaveWindowPlacement();
             Application.Current.Exit();
         }
 

@@ -40,6 +40,7 @@
     <Compile Include="..\Skrib\DraftFile.cs" Link="DraftFile.cs" />
     <Compile Include="..\Skrib\LineNavigation.cs" Link="LineNavigation.cs" />
     <Compile Include="..\Skrib\TimeStamp.cs" Link="TimeStamp.cs" />
+    <Compile Include="..\Skrib\WindowPlacement.cs" Link="WindowPlacement.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->
