@@ -576,6 +576,13 @@ namespace Skrib
             {
                 GoToLine();
                 e.Handled = true;
+                return;
+            }
+            // F5 in the editor inserts the date and time, as Windows Notepad does.
+            if (e.Key == VirtualKey.F5 && !_showMarkdownPreview && !IsSearchFieldFocused())
+            {
+                InsertTimeDate();
+                e.Handled = true;
             }
         }
 
@@ -983,6 +990,7 @@ namespace Skrib
             MenuSearch.Text = S("menu.search");
             MenuReplace.Text = S("menu.replace");
             MenuGoToLine.Text = S("menu.goToLine");
+            MenuTimeDate.Text = S("menu.timeDate");
             ReplaceButton.Content = S("search.replaceButton");
             ReplaceAllButton.Content = S("search.replaceAll");
             SearchTextBox.PlaceholderText = S("search.findPlaceholder");
@@ -2137,8 +2145,10 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 if (PreviewToggleButton != null) PreviewToggleButton.IsChecked = show;
                 // The edit menu targets the hidden editor, so disable it while previewing.
                 if (MenuEdit != null) MenuEdit.IsEnabled = !show;
-                // Go to line moves the caret in the editor, which is hidden while previewing.
+                // Go to line moves the caret in the editor, which is hidden while previewing,
+                // and the timestamp is inserted there too.
                 if (MenuGoToLine != null) MenuGoToLine.IsEnabled = !show;
+                if (MenuTimeDate != null) MenuTimeDate.IsEnabled = !show;
             }
             catch (Exception ex)
             {

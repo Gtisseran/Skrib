@@ -138,6 +138,26 @@ namespace Skrib
             }
         }
 
+        #region Time and Date
+
+        private void MenuTimeDate_Click(object sender, RoutedEventArgs e)
+        {
+            InsertTimeDate();
+        }
+
+        // Replaces the selection with the local date and time (Windows Notepad's F5), so the
+        // caret ends up right after the inserted text. Like the other editing commands, it
+        // targets the editor: the preview is read-only.
+        private void InsertTimeDate()
+        {
+            if (_showMarkdownPreview) return;
+            string stamp = TimeStamp.Now(System.Globalization.CultureInfo.CurrentCulture);
+            Editor.SelectedText = stamp;
+            Editor.Focus(FocusState.Programmatic);
+        }
+
+        #endregion
+
         #region Go to Line
 
         private void MenuGoToLine_Click(object sender, RoutedEventArgs e)

@@ -193,6 +193,14 @@
                                 <KeyboardAccelerator Key="G" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="MenuTimeDate" Text="Heure et date" Click="MenuTimeDate_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE823;" />
+                            </MenuFlyoutItem.Icon>
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="F5" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
                     </MenuBarItem>
                     <MenuBarItem x:Name="MenuView" Title="Affichage">
                         <MenuFlyoutItem x:Name="MenuZoomIn" Text="Zoom avant" Click="ZoomIn_Click">
