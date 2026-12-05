@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 
 namespace Skrib;
@@ -37,5 +38,71 @@ public static class BackupFile
             return false;
         }
         return File.Exists(documentPath + Extension);
+    }
+
+    /// <summary>
+    /// True when the backup was written after the document, i.e. the document holds newer
+    /// work than the backup ever saw, so offering the backup at startup would propose going
+    /// back to an older version and the prompt is pointless.
+    /// </summary>
+    public static bool IsNewerThanDocument(string? documentPath)
+    {
+        if (!Exists(documentPath))
+        {
+            return false;
+        }
+        try
+        {
+            if (!File.Exists(documentPath))
+            {
+                return false;
+            }
+            return File.GetLastWriteTimeUtc(documentPath + Extension) > File.GetLastWriteTimeUtc(documentPath);
+        }
+        catch (IOException)
+        {
+            // A timestamp that cannot be read is no reason to prompt.
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The command-line argument that opens a document and asks whether to restore it from an
+    /// older backup. Opening a backup directly is not allowed (the restore reads it as the
+    /// backup of the document it names), hence the explicit flag. Without the matching path,
+    /// "--offer-backup" is an ordinary argument nothing acts on.
+    /// </summary>
+    public const string OfferRestoreFlag = "--offer-backup";
+
+    /// <summary>True when <paramref name="args"/> asks for the startup restore prompt.</summary>
+    public static bool WantsOffer(string[]? args)
+    {
+        if (args is null) return false;
+        foreach (string arg in args)
+        {
+            if (string.Equals(arg, OfferRestoreFlag, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Phrase naming the backup in the startup prompt: its timestamp in the user's own
+    /// format, so "recent" is judged against something concrete rather than trusted.
+    /// </summary>
+    public static string Describe(string? documentPath, DateTime localTime, CultureInfo culture)
+    {
+        string stamp = localTime.ToString("g", culture);
+        if (string.IsNullOrWhiteSpace(documentPath))
+        {
+            return stamp;
+        }
+        return Path.GetFileName(documentPath + Extension) + " - " + stamp;
     }
 }

@@ -54,10 +54,18 @@ namespace Skrib
                 _window = window;
                 window.Activate();
 
+                string[] launchArgs = activatedArgs.Kind == ExtendedActivationKind.Launch
+                    && activatedArgs.Data is ILaunchActivatedEventArgs launchPayload
+                    ? CommandLineHelper.Split(launchPayload.Arguments).ToArray()
+                    : Array.Empty<string>();
+                bool offerBackup = BackupFile.WantsOffer(launchArgs)
+                    || BackupFile.WantsOffer(Environment.GetCommandLineArgs()[1..]);
+
                 var fileToOpen = GetFileFromArgs(activatedArgs);
                 if (fileToOpen != null)
                 {
                     await window.OpenFileFromStorageFileAsync(fileToOpen);
+                    if (offerBackup) await window.OfferBackupRestoreAsync();
                     return;
                 }
 
@@ -68,6 +76,7 @@ namespace Skrib
                 if (pathToOpen != null)
                 {
                     await window.OpenFileFromPathAsync(pathToOpen);
+                    if (offerBackup) await window.OfferBackupRestoreAsync();
                 }
             }
             catch (Exception ex)
@@ -120,6 +129,9 @@ namespace Skrib
             return null;
         }
 
+        // Deliberately outside any open path: only a launch that asks for it (see
+        // BackupFile.OfferRestoreFlag) offers a backup, never a normal open, which would
+        // turn every launch into a dialog.
         // Extracts a supported file path from a launch activation's arguments.
         private static string? GetPathFromArgs(AppActivationArguments args)
         {

@@ -1512,24 +1512,31 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                     return;
                 }
 
-                string backupPath = BackupFile.GetPath(path!);
-                // The read runs off the UI thread for the same reason as the save.
-                byte[] bytes = await Task.Run(() => File.ReadAllBytes(backupPath));
-                var (text, encoding) = TextFileCodec.Decode(bytes);
-                // The backup carries its own encoding and line endings: reusing them keeps
-                // the restored text byte-compatible with the version it came from.
-                _currentFileEncoding = encoding;
-                _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
-                SetEditorText(text);
-                // SetEditorText clears the flag: the restored text is not on disk yet, so the
-                // document is modified until the user saves it.
-                _isDirty = true;
-                UpdateTitle();
+                await RestoreFromBackupAsync(path!);
             }
             catch (Exception ex)
             {
                 await ShowErrorAsync(S("error.restoreBackup"), ex.Message);
             }
+        }
+
+        // Reads the backup of <paramref name="path"/> into the editor without touching the
+        // disk. Shared by the command and the startup prompt.
+        private async Task RestoreFromBackupAsync(string path)
+        {
+            string backupPath = BackupFile.GetPath(path);
+            // The read runs off the UI thread for the same reason as the save.
+            byte[] bytes = await Task.Run(() => File.ReadAllBytes(backupPath));
+            var (text, encoding) = TextFileCodec.Decode(bytes);
+            // The backup carries its own encoding and line endings: reusing them keeps
+            // the restored text byte-compatible with the version it came from.
+            _currentFileEncoding = encoding;
+            _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
+            SetEditorText(text);
+            // SetEditorText clears the flag: the restored text is not on disk yet, so the
+            // document is modified until the user saves it.
+            _isDirty = true;
+            UpdateTitle();
         }
 
         // HResult for E_ACCESSDENIED (0x80070005): the save target is locked or access denied.
@@ -1610,6 +1617,54 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             // The flush and the rename block the thread: keep them off the UI thread.
             await Task.Run(() => SafeFileWriter.Write(path, bytes));
+        }
+
+        // Startup prompt: a document named on the command line has a backup written after it,
+        // so the backup holds work the document never received (the save was interrupted, or
+        // the document was replaced from elsewhere). The backup is only read into the editor,
+        // like the Restore backup command: nothing reaches the disk until the user saves.
+        public async Task OfferBackupRestoreAsync()
+        {
+            try
+            {
+                string? path = _currentFile?.Path;
+                if (!BackupFile.IsNewerThanDocument(path))
+                {
+                    return;
+                }
+                var culture = System.Globalization.CultureInfo.CurrentCulture;
+                var backupPath = BackupFile.GetPath(path!);
+                var dialog = new ContentDialog
+                {
+                    Title = S("dialog.backupNewer.title"),
+                    Content = string.Format(S("dialog.backupNewer.body"),
+                        BackupFile.Describe(path, File.GetLastWriteTime(backupPath), culture)),
+                    PrimaryButtonText = S("dialog.backupNewer.restore"),
+                    CloseButtonText = S("dialog.backupNewer.keep"),
+                    DefaultButton = ContentDialogButton.Close,
+                    // A ContentDialog follows the application theme, not the window's.
+                    RequestedTheme = LoadTheme(),
+                    XamlRoot = this.Content.XamlRoot
+                };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+                {
+                    return;
+                }
+
+                // The editor only holds the document as it was loaded: saving on top of it now
+                // would make it the backup and drop the newer saved version from the backup
+                // slot. Saving first keeps both versions, and takes a different route for the
+                // common case where the newer backup is the only copy worth keeping.
+                if (_isDirty && !await SaveAsync())
+                {
+                    return;
+                }
+                await RestoreFromBackupAsync(path!);
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(S("error.restoreBackup"), ex.Message);
+            }
         }
 
         private async Task<bool> AskSaveIfNeededAsync()

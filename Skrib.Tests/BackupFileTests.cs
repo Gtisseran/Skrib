@@ -51,6 +51,59 @@ public class BackupFileTests : IDisposable
     }
 
     [Fact]
+    public void IsNewerThanDocument_TrueOnlyWhenTheBackupIsTheLaterFile()
+    {
+        SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("first"));
+        SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("second"));
+
+        // ReplaceFile gives the document the time of the save, so the document wins.
+        File.SetLastWriteTimeUtc(FilePath, new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(BackupFile.GetPath(FilePath), new DateTime(2026, 1, 1, 11, 0, 0, DateTimeKind.Utc));
+        Assert.False(BackupFile.IsNewerThanDocument(FilePath));
+
+        // Backup written after the document: its content is work the document never got.
+        File.SetLastWriteTimeUtc(BackupFile.GetPath(FilePath), new DateTime(2026, 1, 1, 13, 0, 0, DateTimeKind.Utc));
+        Assert.True(BackupFile.IsNewerThanDocument(FilePath));
+    }
+
+    [Fact]
+    public void IsNewerThanDocument_IsFalseWithoutABackupOrAPath()
+    {
+        SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("only"));
+
+        Assert.False(BackupFile.IsNewerThanDocument(FilePath));
+        Assert.False(BackupFile.IsNewerThanDocument(null));
+        Assert.False(BackupFile.IsNewerThanDocument(Path.Combine(_directory, "moved-away.md")));
+    }
+
+    [Theory]
+    [InlineData(new[] { "notes.md", "--offer-backup" }, true)]
+    [InlineData(new[] { "--OFFER-BACKUP", "notes.md" }, true)]
+    [InlineData(new[] { "notes.md" }, false)]
+    [InlineData(new string[0], false)]
+    [InlineData(new[] { "--offer-backup=1" }, false)]
+    public void WantsOffer_MatchesOnlyTheExactFlag(string[] args, bool expected)
+    {
+        Assert.Equal(expected, BackupFile.WantsOffer(args));
+    }
+
+    [Fact]
+    public void WantsOffer_IsFalseWithoutArguments()
+    {
+        Assert.False(BackupFile.WantsOffer(null));
+    }
+
+    [Fact]
+    public void Describe_NamesTheBackupWithItsLocalTimestamp()
+    {
+        var culture = new System.Globalization.CultureInfo("fr-FR");
+        var when = new DateTime(2026, 1, 2, 14, 30, 0);
+
+        Assert.Equal("notes.md.bak - " + when.ToString("g", culture), BackupFile.Describe(FilePath, when, culture));
+        Assert.Equal(when.ToString("g", culture), BackupFile.Describe(null, when, culture));
+    }
+
+    [Fact]
     public void Exists_TracksTheBackupARealSaveWrites()
     {
         SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("first"));
