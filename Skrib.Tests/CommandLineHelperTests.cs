@@ -57,6 +57,25 @@ public class CommandLineHelperTests
     }
 
     [Fact]
+    public void ToAbsolutePath_ResolvesAgainstTheCurrentDirectory()
+    {
+        string expected = Path.Combine(Directory.GetCurrentDirectory(), "notes.md");
+
+        Assert.Equal(expected, CommandLineHelper.ToAbsolutePath("notes.md"));
+        // An absolute path is returned unchanged.
+        Assert.Equal(@"C:\a\notes.md", CommandLineHelper.ToAbsolutePath(@"C:\a\notes.md"));
+    }
+
+    [Fact]
+    public void ToAbsolutePath_RejectsEmptyAndInvalidInput()
+    {
+        Assert.Null(CommandLineHelper.ToAbsolutePath(null));
+        Assert.Null(CommandLineHelper.ToAbsolutePath(string.Empty));
+        // An invalid character makes GetFullPath throw: the caller must get null, not a crash.
+        Assert.Null(CommandLineHelper.ToAbsolutePath("bad\0name.md"));
+    }
+
+    [Fact]
     public void IsSupportedPath_MatchesTextDocumentsCaseInsensitively()
     {
         Assert.True(CommandLineHelper.IsSupportedPath(@"C:\a\note.txt"));

@@ -28,11 +28,12 @@ namespace Skrib
 
                 if (!mainInstance.IsCurrent)
                 {
-                    // A command-line launch has its arguments in this process only: the
-                    // activation payload of a packaged alias launch may be empty, and
-                    // RedirectActivationToAsync forwards that payload, not our argv. Drop
-                    // the path where the running instance picks it up instead.
-                    var ownPath = GetPathFromArgs(activatedArgs) == null ? GetPathFromProcessCommandLine() : null;
+                    // Forward the path ourselves: a relative argument ("Skrib.exe notes.md")
+                    // is only meaningful against this process's working directory, which the
+                    // redirected activation does not carry. Absolute here, it opens the same
+                    // document from the running instance.
+                    var ownPath = CommandLineHelper.ToAbsolutePath(
+                        GetPathFromArgs(activatedArgs) ?? GetPathFromProcessCommandLine());
                     if (ownPath != null)
                     {
                         LaunchHandoff.Write(ownPath);
@@ -83,9 +84,10 @@ namespace Skrib
             if (_window is not MainWindow mainWindow) return;
 
             var file = GetFileFromArgs(args);
-            // The payload carries a file or launch activation; the handoff covers a
-            // command-line launch whose arguments never reached the activation payload.
-            var path = file == null ? GetPathFromArgs(args) ?? LaunchHandoff.Take() : null;
+            // The handoff wins over the payload: the launching process resolved the path
+            // against its own working directory, while the payload can only carry the raw
+            // argument ("notes.md"), which would resolve against ours instead.
+            var path = file == null ? LaunchHandoff.Take() ?? GetPathFromArgs(args) : null;
             if (file == null && path == null)
             {
                 return;

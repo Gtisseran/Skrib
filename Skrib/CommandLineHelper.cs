@@ -67,6 +67,25 @@ public static class CommandLineHelper
         return null;
     }
 
+    /// <summary>
+    /// Resolves a relative path against the current working directory. Needed because the
+    /// working directory belongs to the process that was launched: a redirected activation
+    /// only carries the string, so "notes.md" must be made absolute before it is forwarded.
+    /// Returns null for an unusable path.
+    /// </summary>
+    public static string? ToAbsolutePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>True for a path with a supported text extension (.txt / .md, any case).</summary>
     public static bool IsSupportedPath(string? path)
     {
