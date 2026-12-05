@@ -6,15 +6,18 @@ namespace Skrib;
 /// <summary>
 /// Line-by-line comparison of the editor's text with the version on disk, so a reload (or a
 /// save over another program's work) is a decision the user can take with the differences in
-/// front of them instead of a blind choice. Deliberately free of any WinUI dependency so the
-/// rule stays verifiable headlessly (same contract as SearchHelper / TextFileCodec).
+/// front of them instead of a blind choice. Only the changed blocks are shown, each with a few
+/// lines of context and a gap over the identical stretches: a change buried in a long file is
+/// never pushed out of the list by the unchanged lines above it. Deliberately free of any WinUI
+/// dependency so the rule stays verifiable headlessly (same contract as SearchHelper /
+/// TextFileCodec).
 /// </summary>
 public static class LineDiff
 {
     /// <summary>Where a line stands relative to the two versions.</summary>
     public enum Kind
     {
-        /// <summary>Both versions hold it.</summary>
+        /// <summary>Both versions hold it: shown as context around a change.</summary>
         Same,
 
         /// <summary>Only the editor holds it: reloading would drop it.</summary>
@@ -22,65 +25,209 @@ public static class LineDiff
 
         /// <summary>Only the file holds it: reloading would bring it.</summary>
         DiskOnly,
+
+        /// <summary>A gap: that many identical lines are not shown. Not a line of the document.</summary>
+        Gap,
     }
 
     /// <summary>
-    /// One output line. The line number of the other side is 0 when that side has no such line.
+    /// One output line. The line number of the other side is 0 when that side has no such line;
+    /// a gap carries no line number and holds its length in <paramref name="HiddenLines"/>.
     /// </summary>
-    public sealed record Row(Kind Kind, string Text, int EditorLine, int DiskLine);
+    public sealed record Row(Kind Kind, string Text, int EditorLine, int DiskLine, int HiddenLines = 0);
 
     /// <summary>
-    /// The comparison: the rows to show (capped), whether the list was cut, and how many lines
-    /// belong to each side only — the counts stay exact even when the rows are capped.
+    /// The comparison: the rows to show (capped), whether further changed blocks were left out,
+    /// how many blocks were shown out of how many exist, and how many lines belong to each side
+    /// only — the counts stay exact even when the rows are capped.
     /// </summary>
-    public sealed record Result(IReadOnlyList<Row> Rows, bool Truncated, int DiskOnly, int EditorOnly)
+    public sealed record Result(
+        IReadOnlyList<Row> Rows,
+        bool Truncated,
+        int DiskOnly,
+        int EditorOnly,
+        int ShownBlocks,
+        int ChangedBlocks)
     {
         /// <summary>True when nothing differs line by line (line endings may still differ).</summary>
         public bool IsEmpty => DiskOnly == 0 && EditorOnly == 0;
     }
 
-    /// <summary>Rows shown at most: a comparison is meant to be read, not scrolled forever.</summary>
+    /// <summary>Rows shown at most, gaps included: a comparison is meant to be read.</summary>
     public const int DefaultMaxRows = 400;
+
+    /// <summary>Unchanged lines kept on each side of a changed block.</summary>
+    public const int DefaultContextLines = 3;
 
     // Beyond this many cells the optimal alignment costs more than it is worth: the middle is
     // then shown as "all of yours, then all of theirs", which is still honest, just not minimal.
     private const int MaxAlignmentCells = 1_000_000;
+
+    /// <summary>The alignment as runs of lines, so a long unchanged stretch costs one entry.</summary>
+    private readonly record struct Segment(Kind Kind, int Count);
+
+    /// <summary>A stretch of the result: shown lines, or a gap over hidden identical lines.</summary>
+    private readonly record struct Piece(Kind Kind, int Count);
 
     /// <summary>
     /// Compares <paramref name="editorText"/> with <paramref name="diskText"/>. Line breaks are
     /// normalised away ("\r\n", "\n" and "\r" all end a line), so a file whose only change is a
     /// line-ending convention shows no differing line.
     /// </summary>
-    public static Result Compare(string? editorText, string? diskText, int maxRows = DefaultMaxRows)
+    public static Result Compare(
+        string? editorText,
+        string? diskText,
+        int maxRows = DefaultMaxRows,
+        int context = DefaultContextLines)
     {
         string[] editor = SplitLines(editorText);
         string[] disk = SplitLines(diskText);
-        var rows = new List<Row>();
-        bool truncated = false;
-        int diskOnly = 0;
-        int editorOnly = 0;
+        var pieces = BuildPieces(Align(editor, disk), Math.Max(0, context));
 
-        void Emit(Kind kind, string text, int editorLine, int diskLine)
+        int editorOnly = 0;
+        int diskOnly = 0;
+        foreach (var piece in pieces)
         {
-            if (kind == Kind.DiskOnly) diskOnly++;
-            else if (kind == Kind.EditorOnly) editorOnly++;
-            if (rows.Count >= maxRows)
-            {
-                truncated = true;
-                return;
-            }
-            rows.Add(new Row(kind, text, editorLine, diskLine));
+            if (piece.Kind == Kind.EditorOnly) editorOnly += piece.Count;
+            else if (piece.Kind == Kind.DiskOnly) diskOnly += piece.Count;
         }
 
-        // The unchanged head and tail are the bulk of any real edit: finding them first keeps
-        // the alignment below small.
+        var rows = new List<Row>();
+        int changedBlocks = 0;
+        int shownBlocks = 0;
+        int editorLine = 1;
+        int diskLine = 1;
+        bool inBlock = false;
+        bool truncated = false;
+
+        foreach (var piece in pieces)
+        {
+            if (piece.Kind == Kind.Gap)
+            {
+                if (rows.Count >= maxRows)
+                {
+                    truncated = true;
+                    break;
+                }
+                rows.Add(new Row(Kind.Gap, string.Empty, 0, 0, piece.Count));
+                // The hidden lines still move the line numbers of what follows.
+                editorLine += piece.Count;
+                diskLine += piece.Count;
+                continue;
+            }
+
+            // A block is cut to what is left of the budget rather than dropped entirely.
+            int take = Math.Min(piece.Count, maxRows - rows.Count);
+            if (take < piece.Count) truncated = true;
+
+            if (piece.Kind == Kind.Same)
+            {
+                for (int i = 0; i < take; i++)
+                {
+                    rows.Add(new Row(Kind.Same, editor[editorLine - 1], editorLine, diskLine));
+                    editorLine++;
+                    diskLine++;
+                }
+            }
+            else
+            {
+                if (!inBlock)
+                {
+                    shownBlocks++;
+                    inBlock = true;
+                }
+                for (int i = 0; i < take; i++)
+                {
+                    if (piece.Kind == Kind.EditorOnly)
+                    {
+                        rows.Add(new Row(Kind.EditorOnly, editor[editorLine - 1], editorLine, 0));
+                        editorLine++;
+                    }
+                    else
+                    {
+                        rows.Add(new Row(Kind.DiskOnly, disk[diskLine - 1], 0, diskLine));
+                        diskLine++;
+                    }
+                }
+            }
+
+            if (truncated) break;
+        }
+
+        // A Same piece between two changes keeps them in one block; a gap ends it. Counting the
+        // blocks of the whole comparison keeps the "shown of total" figure exact.
+        inBlock = false;
+        foreach (var piece in pieces)
+        {
+            if (piece.Kind == Kind.Gap) { inBlock = false; continue; }
+            if (piece.Kind == Kind.Same) continue;
+            if (!inBlock) { changedBlocks++; inBlock = true; }
+        }
+
+        return new Result(rows, truncated, diskOnly, editorOnly, shownBlocks, changedBlocks);
+    }
+
+    /// <summary>
+    /// The result as stretches: changed runs kept whole, unchanged runs cut to the context on
+    /// either side of a change and replaced by a gap when they are longer than that.
+    /// </summary>
+    private static List<Piece> BuildPieces(List<Segment> segments, int context)
+    {
+        var pieces = new List<Piece>();
+        for (int i = 0; i < segments.Count; i++)
+        {
+            var segment = segments[i];
+            if (segment.Kind != Kind.Same)
+            {
+                pieces.Add(new Piece(segment.Kind, segment.Count));
+                continue;
+            }
+
+            bool previousChanged = i > 0 && segments[i - 1].Kind != Kind.Same;
+            bool nextChanged = i + 1 < segments.Count && segments[i + 1].Kind != Kind.Same;
+            if (!previousChanged && !nextChanged) continue;
+
+            // The segment's first lines follow the previous change, its last ones precede the
+            // next: the context before a change is the end of the segment it sits in.
+            int start = previousChanged ? Math.Min(segment.Count, context) : 0;
+            int end = nextChanged ? Math.Min(segment.Count, context) : 0;
+            if (start + end >= segment.Count)
+            {
+                pieces.Add(new Piece(Kind.Same, segment.Count));
+                continue;
+            }
+            if (start > 0) pieces.Add(new Piece(Kind.Same, start));
+            pieces.Add(new Piece(Kind.Gap, segment.Count - start - end));
+            if (end > 0) pieces.Add(new Piece(Kind.Same, end));
+        }
+        return pieces;
+    }
+
+    /// <summary>
+    /// Alignment of the two documents as runs. The unchanged head and tail are found first (the
+    /// bulk of any real edit), then only the middle is aligned.
+    /// </summary>
+    private static List<Segment> Align(string[] editor, string[] disk)
+    {
+        var segments = new List<Segment>();
+        void Add(Kind kind, int count)
+        {
+            if (count <= 0) return;
+            if (segments.Count > 0 && segments[^1].Kind == kind)
+            {
+                segments[^1] = segments[^1] with { Count = segments[^1].Count + count };
+            }
+            else
+            {
+                segments.Add(new Segment(kind, count));
+            }
+        }
+
         int prefix = 0;
         while (prefix < editor.Length && prefix < disk.Length && editor[prefix] == disk[prefix])
         {
-            Emit(Kind.Same, editor[prefix], prefix + 1, prefix + 1);
             prefix++;
         }
-
         int suffix = 0;
         while (suffix < editor.Length - prefix
             && suffix < disk.Length - prefix
@@ -91,36 +238,25 @@ public static class LineDiff
 
         int editorMiddle = editor.Length - prefix - suffix;
         int diskMiddle = disk.Length - prefix - suffix;
+
+        Add(Kind.Same, prefix);
         if ((long)editorMiddle * diskMiddle > MaxAlignmentCells)
         {
-            for (int i = 0; i < editorMiddle; i++)
-            {
-                Emit(Kind.EditorOnly, editor[prefix + i], prefix + i + 1, 0);
-            }
-            for (int j = 0; j < diskMiddle; j++)
-            {
-                Emit(Kind.DiskOnly, disk[prefix + j], 0, prefix + j + 1);
-            }
+            Add(Kind.EditorOnly, editorMiddle);
+            Add(Kind.DiskOnly, diskMiddle);
         }
         else
         {
-            EmitAligned(editor, disk, prefix, editorMiddle, diskMiddle, Emit);
+            WalkAlignment(editor, disk, prefix, editorMiddle, diskMiddle, Add);
         }
-
-        for (int i = 0; i < suffix; i++)
-        {
-            int editorLine = editor.Length - suffix + i + 1;
-            int diskLine = disk.Length - suffix + i + 1;
-            Emit(Kind.Same, editor[editorLine - 1], editorLine, diskLine);
-        }
-
-        return new Result(rows, truncated, diskOnly, editorOnly);
+        Add(Kind.Same, suffix);
+        return segments;
     }
 
-    // Longest common subsequence over the changed middle, walked forward to emit the rows.
-    private static void EmitAligned(
+    // Longest common subsequence over the changed middle, walked forward into runs.
+    private static void WalkAlignment(
         string[] editor, string[] disk, int start, int editorMiddle, int diskMiddle,
-        Action<Kind, string, int, int> emit)
+        Action<Kind, int> add)
     {
         var lengths = new int[editorMiddle + 1, diskMiddle + 1];
         for (int i = editorMiddle - 1; i >= 0; i--)
@@ -139,24 +275,24 @@ public static class LineDiff
         {
             if (editor[start + x] == disk[start + y])
             {
-                emit(Kind.Same, editor[start + x], start + x + 1, start + y + 1);
+                add(Kind.Same, 1);
                 x++;
                 y++;
             }
             else if (lengths[x + 1, y] >= lengths[x, y + 1])
             {
                 // The editor's line is the one left out: removing it gets closer to the file.
-                emit(Kind.EditorOnly, editor[start + x], start + x + 1, 0);
+                add(Kind.EditorOnly, 1);
                 x++;
             }
             else
             {
-                emit(Kind.DiskOnly, disk[start + y], 0, start + y + 1);
+                add(Kind.DiskOnly, 1);
                 y++;
             }
         }
-        for (; x < editorMiddle; x++) emit(Kind.EditorOnly, editor[start + x], start + x + 1, 0);
-        for (; y < diskMiddle; y++) emit(Kind.DiskOnly, disk[start + y], 0, start + y + 1);
+        add(Kind.EditorOnly, editorMiddle - x);
+        add(Kind.DiskOnly, diskMiddle - y);
     }
 
     /// <summary>

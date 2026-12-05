@@ -2272,7 +2272,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                     foreach (var row in diff.Rows) panel.Children.Add(DiffLine(row));
                     if (diff.Truncated)
                     {
-                        panel.Children.Add(DiffNote(string.Format(S("dialog.diff.truncated"), diff.Rows.Count)));
+                        panel.Children.Add(DiffNote(string.Format(S("dialog.diff.truncated"),
+                            diff.ShownBlocks, diff.ChangedBlocks)));
                     }
                 }
 
@@ -2310,9 +2311,22 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         }
 
         // One line of the comparison, monospace so the two columns of the document stay aligned.
-        // The colours read on both the light and the dark dialog.
-        private static TextBlock DiffLine(LineDiff.Row row)
+        // The colours read on both the light and the dark dialog. A gap stands for the identical
+        // stretch between two changed blocks.
+        private TextBlock DiffLine(LineDiff.Row row)
         {
+            if (row.Kind == LineDiff.Kind.Gap)
+            {
+                return new TextBlock
+                {
+                    Text = string.Format(S("dialog.diff.gap"), row.HiddenLines),
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 12,
+                    Opacity = 0.7,
+                    Margin = new Thickness(0, 2, 0, 2),
+                };
+            }
+
             string prefix = row.Kind switch
             {
                 LineDiff.Kind.DiskOnly => "+ ",
