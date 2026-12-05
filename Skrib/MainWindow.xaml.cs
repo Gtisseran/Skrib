@@ -1501,7 +1501,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             try
             {
-                await FileIO.WriteBytesAsync(_currentFile,
+                await WriteFileAsync(_currentFile,
                     TextFileCodec.Encode(Editor.Text, _currentFileEncoding, _currentFileLineEnding));
             }
             catch (FileNotFoundException)
@@ -1546,13 +1546,28 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             var file = await picker.PickSaveFileAsync();
             if (file == null) return false;
-            await FileIO.WriteBytesAsync(file,
+            await WriteFileAsync(file,
                 TextFileCodec.Encode(Editor.Text, _currentFileEncoding, _currentFileLineEnding));
             _currentFile = file;
             AddToRecentFiles(file);
             _isDirty = false;
             UpdateTitle();
             return true;
+        }
+
+        // Saves through SafeFileWriter: the bytes land in a temporary file, reach the disk,
+        // then replace the document in one rename, with the previous version kept in .bak.
+        // A WinRT storage file without a real path keeps the direct write.
+        private static async Task WriteFileAsync(StorageFile file, byte[] bytes)
+        {
+            string path = file.Path;
+            if (string.IsNullOrEmpty(path))
+            {
+                await FileIO.WriteBytesAsync(file, bytes);
+                return;
+            }
+            // The flush and the rename block the thread: keep them off the UI thread.
+            await Task.Run(() => SafeFileWriter.Write(path, bytes));
         }
 
         private async Task<bool> AskSaveIfNeededAsync()

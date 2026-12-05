@@ -35,6 +35,7 @@
     <Compile Include="..\Skrib\TextFileCodec.cs" Link="TextFileCodec.cs" />
     <Compile Include="..\Skrib\CommandLineHelper.cs" Link="CommandLineHelper.cs" />
     <Compile Include="..\Skrib\LaunchHandoff.cs" Link="LaunchHandoff.cs" />
+    <Compile Include="..\Skrib\SafeFileWriter.cs" Link="SafeFileWriter.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->
