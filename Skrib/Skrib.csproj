@@ -70,7 +70,6 @@
     <AppxPackageSigningEnabled Condition="Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">true</AppxPackageSigningEnabled>
     <AppxPackageSigningEnabled Condition="!Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">false</AppxPackageSigningEnabled>
     <PackageCertificateKeyFile Condition="Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">Skrib_TemporaryKey.pfx</PackageCertificateKeyFile>
-    <PackageCertificatePassword Condition="Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">SkribDev</PackageCertificatePassword>
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
