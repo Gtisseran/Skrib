@@ -124,6 +124,34 @@ public class ExternalChangeTests : IDisposable
     }
 
     [Fact]
+    public void Probe_TellsAMissingFileFromAnUnreadableOne()
+    {
+        Assert.Equal(ExternalChange.Presence.Missing, ExternalChange.Probe(FilePath).Kind);
+        Assert.Equal(ExternalChange.Presence.Missing, ExternalChange.Probe(null).Kind);
+
+        // A path that exists but cannot be opened as a file (here a directory) is not a
+        // deletion: the bar must never announce a file that is still there.
+        Assert.Equal(ExternalChange.Presence.Unreadable, ExternalChange.Probe(_directory).Kind);
+
+        SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("saved"));
+        var probe = ExternalChange.Probe(FilePath);
+        Assert.Equal(ExternalChange.Presence.Present, probe.Kind);
+        Assert.Equal(File.GetLastWriteTimeUtc(FilePath), probe.WriteTimeUtc);
+    }
+
+    [Fact]
+    public void DecideOnDisk_ReportsAnUnreadableFileAsSuch()
+    {
+        var known = DateTime.UtcNow;
+
+        Assert.Equal(ExternalChange.Decision.WarnUnreadable,
+            ExternalChange.DecideOnDisk(_directory, known, isModified: false));
+        // Nothing was known of it: there is nothing to report either.
+        Assert.Equal(ExternalChange.Decision.Ignore,
+            ExternalChange.DecideOnDisk(_directory, knownWriteTimeUtc: null, isModified: false));
+    }
+
+    [Fact]
     public void IsSameText_MatchesTheEditorExactly()
     {
         Assert.True(ExternalChange.IsSameText("a\r\nb", "a\r\nb"));

@@ -74,6 +74,10 @@ namespace Skrib
         private DateTime? _externalChangeDismissedAt;
         // What the bar currently reports, so a language change can rebuild its sentence.
         private ExternalChange.Decision _externalChangeDecision = ExternalChange.Decision.Ignore;
+        // Whether the current version (or the current absence) was dismissed by the user.
+        private bool _externalChangeDismissed;
+        // Vertical scroll the resume path asked for, applied once the editor is laid out.
+        private double _pendingScrollOffset;
         private const int ExternalChangeCheckSeconds = 2;
         // Rejects files too large to edit smoothly in a plain TextBox (the re-wrap
         // and the caret scan are O(document)); 10 MB covers any realistic text note.
@@ -209,6 +213,8 @@ namespace Skrib
             _editorScrollViewer = sv;
             sv.ViewChanged += EditorScrollViewer_ViewChanged;
             UseArrowCursorOverScrollBars(Editor);
+            // A resumed document asked for its scroll before this layout existed.
+            ApplyPendingScroll();
         }
 
         // Fraction of the raw wheel delta (±120 per notch) applied per tick,
@@ -604,9 +610,10 @@ namespace Skrib
         // prompt) from opening a second dialog or cancelling the confirmed close.
         private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
         {
-            // The geometry is recorded first, before any prompt can change (or stop) the
-            // close: the way the window is closed is what the next launch reopens.
+            // The geometry and the caret are recorded first, before any prompt can change (or
+            // stop) the close: the way the window is closed is what the next launch reopens.
             SaveWindowPlacement();
+            SaveSessionPosition();
 
             if (_closeConfirmed || !_isDirty) return;
 
@@ -2141,12 +2148,13 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         {
             ExternalChangeBar.Visibility = Visibility.Collapsed;
             _externalChangeDismissedAt = null;
+            _externalChangeDismissed = false;
             _knownWriteTimeUtc = ExternalChange.WriteTimeUtc(_currentFile?.Path);
         }
 
-        // One tick: show the bar while the file is newer than the version the editor holds.
-        // Nothing counts as handled until the user chooses — reloading, or dismissing, which
-        // moves both timestamps to the version on disk.
+        // One tick: show the bar while the file on disk is newer than the version the editor
+        // holds, or while it is gone or unreadable. Nothing counts as handled until the user
+        // chooses — reloading, or dismissing, which takes the disk version as the reference.
         private void CheckExternalChange()
         {
             try
@@ -2156,8 +2164,13 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 if (decision == ExternalChange.Decision.Ignore) return;
                 // No need to restore a sentence already on screen, and no flicker per tick.
                 if (ExternalChangeBar.Visibility == Visibility.Visible) return;
-                var reloaded = ExternalChange.WriteTimeUtc(path);
-                if (reloaded is not null && reloaded == _externalChangeDismissedAt) return;
+                // A missing or unreadable file has no timestamp: the dismissal is remembered as
+                // "nothing on disk", and any file that appears again is a new change.
+                if (_externalChangeDismissed
+                    && ExternalChange.WriteTimeUtc(path) == _externalChangeDismissedAt)
+                {
+                    return;
+                }
                 ShowExternalChange(decision);
             }
             catch (Exception ex)
@@ -2171,13 +2184,17 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             _externalChangeDecision = decision;
             string name = Path.GetFileName(_currentFile?.Path ?? string.Empty);
             // A deleted file cannot be reloaded: the only safe ways out are saving elsewhere
-            // or keeping the editor's version. Both stay one click away.
-            ExternalChangeText.Text = decision == ExternalChange.Decision.WarnMissing
-                ? string.Format(S("dialog.external.missing"), name)
-                : string.Format(S("dialog.external.body"), name) + " " +
+            // or keeping the editor's version. Both stay one click away. An unreadable one can
+            // still be retried once the other program lets go of it.
+            ExternalChangeText.Text = decision switch
+            {
+                ExternalChange.Decision.WarnMissing => string.Format(S("dialog.external.missing"), name),
+                ExternalChange.Decision.WarnUnreadable => string.Format(S("dialog.external.unreadable"), name),
+                _ => string.Format(S("dialog.external.body"), name) + " " +
                     (decision == ExternalChange.Decision.Warn
                         ? S("dialog.external.loseChanges")
-                        : S("dialog.external.reloadPrompt"));
+                        : S("dialog.external.reloadPrompt")),
+            };
             ExternalReloadButton.Content = decision == ExternalChange.Decision.WarnMissing
                 ? S("menu.saveAs")
                 : S("dialog.external.reload");
@@ -2215,7 +2232,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 SetEditorText(text);
                 UpdateFormatText();
                 // The version just read is the one now on screen: changes from here on are new.
-                _knownWriteTimeUtc = ExternalChange.WriteTimeUtc(path);
+                WatchCurrentFile();
             }
             catch (Exception ex)
             {
@@ -2230,8 +2247,11 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             ExternalChangeBar.Visibility = Visibility.Collapsed;
             // The editor wins for this version: no more prompts for it, and the next save is
             // not reported back as external. A later rewrite has a new timestamp and reports.
-            _knownWriteTimeUtc = ExternalChange.WriteTimeUtc(_currentFile?.Path);
-            _externalChangeDismissedAt = _knownWriteTimeUtc;
+            // A file that is gone or unreadable has no timestamp to take over: the reference the
+            // editor holds stays, and the dismissal itself (null) silences the bar.
+            _externalChangeDismissed = true;
+            _externalChangeDismissedAt = ExternalChange.WriteTimeUtc(_currentFile?.Path);
+            if (_externalChangeDismissedAt is not null) _knownWriteTimeUtc = _externalChangeDismissedAt;
         }
 
         #endregion
@@ -2261,6 +2281,10 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 // The shared open path runs the usual size guard and encoding detection; it
                 // also records the file as the session (see RememberSession).
                 await OpenFileFromStorageFileAsync(file);
+                // The document is open: put the caret and the scroll back where they were,
+                // and record that position again (opening it just overwrote the setting).
+                ApplySessionPosition(entry);
+                SaveSessionPosition();
                 return true;
             }
             catch (Exception ex)
@@ -2280,7 +2304,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         }
 
         /// <summary>
-        /// Records the document to reopen next launch, or forgets it for an untitled one.
+        /// Records the document to reopen next launch with the caret and scroll the editor is at,
+        /// or forgets it for an untitled one.
         /// </summary>
         private void RememberSession(string? fileToken, string? filePath)
         {
@@ -2288,7 +2313,9 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             {
                 ResumeSession.Entry? current = ResumeSession.Parse(
                     ApplicationData.Current.LocalSettings.Values["ResumeSession"] as string);
-                var next = ResumeSession.Next(current, fileToken, filePath);
+                var (line, column) = ResumeSession.LineColumnAt(Editor?.Text, Editor?.SelectionStart ?? 0);
+                var next = ResumeSession.Next(current, fileToken, filePath, line, column,
+                    _editorScrollViewer?.VerticalOffset ?? 0);
                 if (ReferenceEquals(next, current))
                 {
                     return;
@@ -2312,6 +2339,58 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         {
             try { ApplicationData.Current.LocalSettings.Values.Remove("ResumeSession"); }
             catch (Exception ex) { Debug.Write($"Error forgetting the session: {ex.Message}"); }
+        }
+
+        // The caret and the scroll belong to the session like the file itself: recorded when the
+        // window closes, so the next launch reopens the document where the user left it. The
+        // token comes from the stored entry when it names this file (a file can be missing from
+        // the recent list) and from the recent list otherwise.
+        private void SaveSessionPosition()
+        {
+            if (_currentFile is null) return;
+            string path = _currentFile.Path;
+            if (string.IsNullOrEmpty(path)) return;
+            try
+            {
+                ResumeSession.Entry? current = ResumeSession.Parse(
+                    ApplicationData.Current.LocalSettings.Values["ResumeSession"] as string);
+                string? token = current is not null && string.Equals(current.Path, path, StringComparison.OrdinalIgnoreCase)
+                    ? current.Token
+                    : FindRecentToken(path);
+                if (token is null) return;
+                RememberSession(token, path);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error recording the session position: {ex.Message}");
+            }
+        }
+
+        // Puts the caret where the previous session left it, and asks for its scroll offset.
+        private void ApplySessionPosition(ResumeSession.Entry entry)
+        {
+            try
+            {
+                Editor.Select(ResumeSession.OffsetFor(Editor.Text, entry.Line, entry.Column), 0);
+                if (entry.ScrollOffset <= 0) return;
+                _pendingScrollOffset = entry.ScrollOffset;
+                // The editor is laid out after the open: applying the offset now would be
+                // overwritten by the layout that follows it.
+                DispatcherQueue.TryEnqueue(ApplyPendingScroll);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error restoring the caret position: {ex.Message}");
+            }
+        }
+
+        private void ApplyPendingScroll()
+        {
+            double offset = _pendingScrollOffset;
+            if (offset <= 0 || _editorScrollViewer is null) return;
+            _pendingScrollOffset = 0;
+            try { _editorScrollViewer.ChangeView(null, offset, null, true); }
+            catch (Exception ex) { Debug.Write($"Error restoring the scroll position: {ex.Message}"); }
         }
 
         #endregion
@@ -2409,8 +2488,10 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             if (!await AskSaveIfNeededAsync()) return;
             // The user already answered the save prompt: don't let the exit re-run it.
             _closeConfirmed = true;
-            // Application.Exit raises no Closing event: record the geometry here as well.
+            // Application.Exit raises no Closing event: record the geometry and the caret here
+            // as well.
             SaveWindowPlacement();
+            SaveSessionPosition();
             Application.Current.Exit();
         }
 
@@ -2690,11 +2771,13 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
                 _currentFile = file;
                 AddToRecentFiles(file);
-                // The file just opened is the one the next plain launch reopens.
-                RememberSession(FindRecentToken(file.Path), file.Path);
                 // Outside edits to this document are reported from now on.
                 WatchCurrentFile();
                 SetEditorText(text);
+                // The file just opened is the one the next plain launch reopens; the caret is
+                // recorded after the text, so it belongs to this document and not the previous
+                // one (the resume path restores the older position right after).
+                RememberSession(FindRecentToken(file.Path), file.Path);
                 // Work this file never received (a crash before the save) is offered here:
                 // the draft is tied to the file, so no other document can claim it.
                 await OfferDraftRestoreAsync();
