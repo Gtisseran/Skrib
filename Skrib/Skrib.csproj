@@ -61,7 +61,16 @@
     <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
     <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">False</PublishTrimmed>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-    <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
+    <!--
+      Sideloading key: a self-signed development certificate (subject must match the
+      manifest Publisher). The .pfx is machine-local and git-ignored, so a clone without
+      it still builds, just unsigned. Store submissions are signed by Microsoft and need
+      no key here.
+    -->
+    <AppxPackageSigningEnabled Condition="Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">true</AppxPackageSigningEnabled>
+    <AppxPackageSigningEnabled Condition="!Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">false</AppxPackageSigningEnabled>
+    <PackageCertificateKeyFile Condition="Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">Skrib_TemporaryKey.pfx</PackageCertificateKeyFile>
+    <PackageCertificatePassword Condition="Exists('$(MSBuildProjectDirectory)\Skrib_TemporaryKey.pfx')">SkribDev</PackageCertificatePassword>
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
