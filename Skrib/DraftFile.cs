@@ -1,24 +1,23 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 
 namespace Skrib;
 
 /// <summary>
 /// Keeps the text of the current document in a draft file while it is edited, so work that
-/// never reached the disk is not lost to a crash or a forced close. The draft also remembers
-/// which document it belongs to (a file path, or nothing for an untitled note): a draft is
-/// only ever offered for the document it came from, never mixed into another one.
-/// Deliberately free of any WinUI dependency so the rules stay verifiable headlessly (same
-/// contract as BackupFile / SafeFileWriter).
+/// never reached the disk is not lost to a crash or a forced close. The text and the document
+/// it belongs to are written together in one file, in one atomic rename, so a crash can never
+/// pair a text with the wrong document. A draft is only ever offered for the document it came
+/// from, never mixed into another one. Deliberately free of any WinUI dependency so the rules
+/// stay verifiable headlessly (same contract as BackupFile / SafeFileWriter).
 /// </summary>
 public static class DraftFile
 {
-    /// <summary>File name of the draft text inside the app's local folder.</summary>
+    /// <summary>File name inside the app's local folder.</summary>
     public const string FileName = "draft.txt";
-
-    /// <summary>File name of the document the draft belongs to (empty for an untitled note).</summary>
-    public const string OwnerFileName = "draft.owner";
 
     /// <summary>What a draft found at startup has to say about the document now open.</summary>
     public enum Offer
@@ -36,39 +35,37 @@ public static class DraftFile
     /// <summary>A draft and the document it came from (null path: an untitled note).</summary>
     public sealed record Entry(string? DocumentPath, string Text);
 
+    /// <summary>What the file holds: one object, so both halves land on disk together.</summary>
+    private sealed record Payload(string? Path, string Text);
+
+    // Accents and line breaks stay readable in the draft instead of becoming \uXXXX escapes.
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     /// <summary>Path of the draft inside <paramref name="folder"/>.</summary>
     public static string GetPath(string folder)
-    {
-        return Path.Combine(RequireFolder(folder), FileName);
-    }
-
-    /// <summary>Path of the ownership marker inside <paramref name="folder"/>.</summary>
-    public static string GetOwnerPath(string folder)
-    {
-        return Path.Combine(RequireFolder(folder), OwnerFileName);
-    }
-
-    private static string RequireFolder(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder))
         {
             throw new ArgumentException("A folder is required.", nameof(folder));
         }
-        return folder;
+        return Path.Combine(folder, FileName);
     }
 
     /// <summary>
     /// Replaces the draft with <paramref name="text"/> and its owner through
-    /// <see cref="SafeFileWriter"/>: each write is atomic, so an interrupted one leaves the
-    /// previous files intact.
+    /// <see cref="SafeFileWriter"/>: the write is atomic, so an interrupted one leaves the
+    /// previous draft intact and a torn file is impossible.
     /// </summary>
     public static void Write(string folder, string? text, string? documentPath)
     {
-        SafeFileWriter.Write(GetOwnerPath(folder), Encoding.UTF8.GetBytes(documentPath ?? string.Empty));
-        SafeFileWriter.Write(GetPath(folder), Encoding.UTF8.GetBytes(text ?? string.Empty));
+        string json = JsonSerializer.Serialize(new Payload(documentPath, text ?? string.Empty), JsonOptions);
+        SafeFileWriter.Write(GetPath(folder), Encoding.UTF8.GetBytes(json));
     }
 
-    /// <summary>True when a draft text is on disk.</summary>
+    /// <summary>True when a draft is on disk.</summary>
     public static bool Exists(string folder)
     {
         try
@@ -82,11 +79,11 @@ public static class DraftFile
     }
 
     /// <summary>
-    /// Draft text and owner, or null when there is none (nothing edited yet, or the last save
+    /// Draft and owner, or null when there is none (nothing edited yet, or the last save
     /// cleared it). A draft that cannot be read is reported as absent rather than thrown:
     /// restoring it is a convenience, it must never stop the app from starting. A draft written
-    /// before ownership was recorded has no owner file: it reads as an untitled note's, which
-    /// is what that version kept anyway.
+    /// before the text and its owner shared a file is plain text: it reads as an untitled
+    /// note's, which is what that version kept anyway.
     /// </summary>
     public static Entry? Read(string folder)
     {
@@ -94,7 +91,16 @@ public static class DraftFile
         {
             string path = GetPath(folder);
             if (!File.Exists(path)) return null;
-            return new Entry(ReadOwner(folder), File.ReadAllText(path, Encoding.UTF8));
+            string raw = File.ReadAllText(path, Encoding.UTF8);
+            try
+            {
+                var payload = JsonSerializer.Deserialize<Payload>(raw, JsonOptions);
+                if (payload?.Text is not null) return new Entry(payload.Path, payload.Text);
+            }
+            catch (JsonException)
+            {
+            }
+            return new Entry(null, raw);
         }
         catch (IOException)
         {
@@ -106,37 +112,12 @@ public static class DraftFile
         }
     }
 
-    /// <summary>Document path recorded with the draft; null when untitled or unreadable.</summary>
-    public static string? ReadOwner(string folder)
-    {
-        try
-        {
-            string path = GetOwnerPath(folder);
-            if (!File.Exists(path)) return null;
-            string owner = File.ReadAllText(path, Encoding.UTF8).Trim();
-            return owner.Length == 0 ? null : owner;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Removes the draft and its ownership marker; missing files are not an error.</summary>
+    /// <summary>Removes the draft; a missing one is not an error.</summary>
     public static void Delete(string folder)
     {
-        DeleteFile(GetPath(folder));
-        DeleteFile(GetOwnerPath(folder));
-    }
-
-    private static void DeleteFile(string path)
-    {
         try
         {
+            string path = GetPath(folder);
             if (File.Exists(path)) File.Delete(path);
         }
         catch (IOException)
@@ -210,6 +191,7 @@ public static class DraftFile
     /// </summary>
     public static bool BelongsTo(string folder, string? documentPath)
     {
-        return Exists(folder) && IsSameDocument(ReadOwner(folder), documentPath);
+        var draft = Read(folder);
+        return draft is not null && IsSameDocument(draft.DocumentPath, documentPath);
     }
 }

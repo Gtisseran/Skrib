@@ -29,7 +29,22 @@ public class DraftFileTests : IDisposable
     public void GetPath_PutsTheDraftInTheFolder()
     {
         Assert.Equal(Path.Combine(_directory, DraftFile.FileName), DraftFile.GetPath(_directory));
-        Assert.Equal(Path.Combine(_directory, DraftFile.OwnerFileName), DraftFile.GetOwnerPath(_directory));
+    }
+
+    /// <summary>
+    /// The text and its document live in the same file, written in one atomic rename: there is
+    /// no window in which a crash could leave one half behind and pair them wrongly.
+    /// </summary>
+    [Fact]
+    public void Write_KeepsTextAndOwnerInASingleFile()
+    {
+        DraftFile.Write(_directory, "texte", DocumentPath);
+
+        Assert.Equal(new[] { DraftFile.FileName }, Directory.GetFiles(_directory).Select(Path.GetFileName));
+        // The draft is one JSON object, not the raw text: the two halves travel together.
+        string stored = File.ReadAllText(DraftFile.GetPath(_directory));
+        Assert.Contains("texte", stored);
+        Assert.Contains("notes.md", stored);
     }
 
     [Theory]
@@ -117,20 +132,18 @@ public class DraftFileTests : IDisposable
         var draft = DraftFile.Read(_directory);
         Assert.Equal("second", draft!.Text);
         Assert.Null(draft.DocumentPath);
-        Assert.Null(DraftFile.ReadOwner(_directory));
     }
 
     [Fact]
     public void Read_IsNullWithoutADraft()
     {
         Assert.Null(DraftFile.Read(_directory));
-        Assert.Null(DraftFile.ReadOwner(_directory));
         Assert.False(DraftFile.Exists(_directory));
     }
 
     /// <summary>
-    /// A draft written by the version that only kept untitled notes has no owner file: it must
-    /// read as an untitled draft, not as an unreadable one.
+    /// A draft written by the version that only kept untitled notes is plain text, not JSON:
+    /// it must read as an untitled draft, not as an unreadable one.
     /// </summary>
     [Fact]
     public void Read_TreatsALegacyDraftWithoutOwnerAsUntitled()
@@ -140,6 +153,17 @@ public class DraftFileTests : IDisposable
         var draft = DraftFile.Read(_directory);
         Assert.Equal("ancien brouillon", draft!.Text);
         Assert.Null(draft.DocumentPath);
+    }
+
+    [Fact]
+    public void Read_RoundTripsTextThatLooksLikeJson()
+    {
+        const string jsonish = "{\"Path\": null, \"Text\": \"pas un brouillon\"}";
+        DraftFile.Write(_directory, jsonish, DocumentPath);
+
+        var draft = DraftFile.Read(_directory);
+        Assert.Equal(jsonish, draft!.Text);
+        Assert.Equal(DocumentPath, draft.DocumentPath);
     }
 
     [Theory]
