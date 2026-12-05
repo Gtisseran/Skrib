@@ -6,7 +6,8 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap rescap systemai">
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  IgnorableNamespaces="uap rescap systemai uap5">
 
 	<Identity
 	  Name="gaelt.Skrib"
@@ -52,8 +53,18 @@
 							<uap:FileType>.txt</uap:FileType>
 							<uap:FileType>.md</uap:FileType>
 						</uap:SupportedFileTypes>
-					</uap:FileTypeAssociation>
+											</uap:FileTypeAssociation>
 				</uap:Extension>
+				<!-- Command-line entry point: the shell creates skrib.exe, which activates this
+				     package with the typed arguments. Without an alias a packaged install has
+				     no way to receive "Skrib.exe notes.md" at all. -->
+				<uap5:Extension Category="windows.appExecutionAlias"
+					Executable="Skrib.exe"
+					EntryPoint="Windows.FullTrustApplication">
+					<uap5:AppExecutionAlias>
+						<uap5:ExecutionAlias Alias="Skrib.exe" />
+					</uap5:AppExecutionAlias>
+				</uap5:Extension>
 			</Extensions>
 		</Application>
 	</Applications>

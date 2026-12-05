@@ -28,6 +28,16 @@ namespace Skrib
 
                 if (!mainInstance.IsCurrent)
                 {
+                    // A command-line launch has its arguments in this process only: the
+                    // activation payload of a packaged alias launch may be empty, and
+                    // RedirectActivationToAsync forwards that payload, not our argv. Drop
+                    // the path where the running instance picks it up instead.
+                    var ownPath = GetPathFromArgs(activatedArgs) == null ? GetPathFromProcessCommandLine() : null;
+                    if (ownPath != null)
+                    {
+                        LaunchHandoff.Write(ownPath);
+                    }
+
                     // Redirect this activation to the running instance, then exit.
                     // Kill is deliberate: Application.Current.Exit() is unreliable before
                     // any window exists in this process, and the activation was already
@@ -73,7 +83,9 @@ namespace Skrib
             if (_window is not MainWindow mainWindow) return;
 
             var file = GetFileFromArgs(args);
-            var path = file == null ? GetPathFromArgs(args) : null;
+            // The payload carries a file or launch activation; the handoff covers a
+            // command-line launch whose arguments never reached the activation payload.
+            var path = file == null ? GetPathFromArgs(args) ?? LaunchHandoff.Take() : null;
             if (file == null && path == null)
             {
                 return;
