@@ -40,13 +40,11 @@ public static class SafeFileWriter
 
             if (File.Exists(path))
             {
-                string backupPath = path + BackupExtension;
-                if (File.Exists(backupPath))
-                {
-                    File.Delete(backupPath);
-                }
+                // The backup is deliberately not deleted first: if the replace fails, the
+                // version saved before it must still be there. ReplaceFile overwrites an
+                // existing backup itself, in the same operation that swaps the document.
                 // Same directory as the destination, so the replace stays a single rename.
-                File.Replace(tempPath, path, backupPath, ignoreMetadataErrors: true);
+                File.Replace(tempPath, path, path + BackupExtension, ignoreMetadataErrors: true);
             }
             else
             {

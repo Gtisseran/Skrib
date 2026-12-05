@@ -81,6 +81,30 @@ public class SafeFileWriterTests : IDisposable
     }
 
     [Fact]
+    public void Write_WhenTheReplaceFails_KeepsTheExistingBackup()
+    {
+        SafeFileWriter.Write(FilePath, Bytes("v1"));
+        SafeFileWriter.Write(FilePath, Bytes("v2"));
+        Assert.Equal("v1", Text(File.ReadAllBytes(BackupPath)));
+        File.SetAttributes(FilePath, FileAttributes.ReadOnly);
+
+        try
+        {
+            Assert.NotNull(Record.Exception(() => SafeFileWriter.Write(FilePath, Bytes("v3"))));
+
+            File.SetAttributes(FilePath, FileAttributes.Normal);
+            // The failed save leaves both versions alone: the document and its backup.
+            Assert.Equal("v2", Text(File.ReadAllBytes(FilePath)));
+            Assert.Equal("v1", Text(File.ReadAllBytes(BackupPath)));
+            Assert.False(File.Exists(TempPath));
+        }
+        finally
+        {
+            if (File.Exists(FilePath)) File.SetAttributes(FilePath, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public void Write_WhenTheReplaceFails_LeavesTheDocumentUntouchedAndDropsTheTemporaryFile()
     {
         SafeFileWriter.Write(FilePath, Bytes("keep me"));
