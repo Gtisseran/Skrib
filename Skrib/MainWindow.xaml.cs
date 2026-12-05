@@ -1847,6 +1847,23 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
         }
 
+        // Opens a file named on the command line. No StorageFile is at hand there, so it is
+        // resolved from its path first; the shared open path still runs the size guard, the
+        // save prompt, the encoding detection and the recent-files update.
+        public async Task OpenFileFromPathAsync(string path)
+        {
+            try
+            {
+                if (!CommandLineHelper.IsSupportedPath(path)) return;
+                var file = await StorageFile.GetFileFromPathAsync(path);
+                await OpenFileFromStorageFileAsync(file);
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(S("error.readFile"), ex.Message);
+            }
+        }
+
         // Accepts files dragged from Explorer (and other shell sources) onto the window.
         private void RegisterFileDrop()
         {
@@ -1902,8 +1919,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         // Only the text documents the editor can safely open: .txt and .md.
         private static bool IsSupportedTextFile(StorageFile file)
         {
-            return string.Equals(file.FileType, ".txt", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(file.FileType, ".md", StringComparison.OrdinalIgnoreCase);
+            return CommandLineHelper.IsSupportedPath(file.Name);
         }
 
         #endregion

@@ -47,6 +47,16 @@ namespace Skrib
                 if (fileToOpen != null)
                 {
                     await window.OpenFileFromStorageFileAsync(fileToOpen);
+                    return;
+                }
+
+                // Command line: "Skrib.exe notes.md" or a shortcut carrying a path.
+                // The activation arguments cover a packaged launch; the process command
+                // line covers an unpackaged (Project profile) launch.
+                var pathToOpen = GetPathFromArgs(activatedArgs) ?? GetPathFromProcessCommandLine();
+                if (pathToOpen != null)
+                {
+                    await window.OpenFileFromPathAsync(pathToOpen);
                 }
             }
             catch (Exception ex)
@@ -56,11 +66,15 @@ namespace Skrib
             }
         }
 
-        // Handles activations redirected from a second instance (e.g. double-click on a file while running).
+        // Handles activations redirected from a second instance (e.g. double-click on a file
+        // while running, or "Skrib.exe notes.md" from a terminal).
         private void OnAppActivated(object? sender, AppActivationArguments args)
         {
+            if (_window is not MainWindow mainWindow) return;
+
             var file = GetFileFromArgs(args);
-            if (file == null || _window is not MainWindow mainWindow)
+            var path = file == null ? GetPathFromArgs(args) : null;
+            if (file == null && path == null)
             {
                 return;
             }
@@ -70,7 +84,8 @@ namespace Skrib
             {
                 try
                 {
-                    await mainWindow.OpenFileFromStorageFileAsync(file);
+                    if (file != null) await mainWindow.OpenFileFromStorageFileAsync(file);
+                    else await mainWindow.OpenFileFromPathAsync(path!);
                 }
                 catch (Exception ex)
                 {
@@ -89,6 +104,31 @@ namespace Skrib
                 return fileArgs.Files.OfType<StorageFile>().FirstOrDefault();
             }
             return null;
+        }
+
+        // Extracts a supported file path from a launch activation's arguments.
+        private static string? GetPathFromArgs(AppActivationArguments args)
+        {
+            if (args.Kind == ExtendedActivationKind.Launch
+                && args.Data is ILaunchActivatedEventArgs launchArgs)
+            {
+                return CommandLineHelper.FindFilePath(CommandLineHelper.Split(launchArgs.Arguments));
+            }
+            return null;
+        }
+
+        // Falls back to the process command line, which is what an unpackaged launch carries.
+        private static string? GetPathFromProcessCommandLine()
+        {
+            try
+            {
+                return CommandLineHelper.FindFilePath(Environment.GetCommandLineArgs()[1..]);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.Write($"Error reading the command line: {ex.Message}");
+                return null;
+            }
         }
     }
 }

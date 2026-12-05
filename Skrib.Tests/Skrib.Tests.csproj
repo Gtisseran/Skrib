@@ -33,6 +33,7 @@
     <Compile Include="..\Skrib\RecentFilesList.cs" Link="RecentFilesList.cs" />
     <Compile Include="..\Skrib\SearchHelper.cs" Link="SearchHelper.cs" />
     <Compile Include="..\Skrib\TextFileCodec.cs" Link="TextFileCodec.cs" />
+    <Compile Include="..\Skrib\CommandLineHelper.cs" Link="CommandLineHelper.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->
