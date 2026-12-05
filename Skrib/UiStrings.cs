@@ -118,6 +118,7 @@ public static class UiStrings
         new("dialog.external.reload", "Reload", "Recharger", "Recargar"),
         new("dialog.draft.title", "Restore your draft?", "Restaurer votre brouillon ?", "¿Restaurar tu borrador?"),
         new("dialog.draft.body", "Skrib kept a draft of {0}. Do you want to open it?", "Skrib a conservé un brouillon de {0}. Voulez-vous l'ouvrir ?", "Skrib guardó un borrador de {0}. ¿Quieres abrirlo?"),
+        new("dialog.draft.bodyFile", "Skrib kept unsaved changes to {0}. Do you want to restore them?", "Skrib a conservé des modifications non enregistrées de {0}. Voulez-vous les restaurer ?", "Skrib guardó cambios sin guardar de {0}. ¿Quieres restaurarlos?"),
         new("dialog.draft.open", "Restore", "Restaurer", "Restaurar"),
         new("dialog.draft.discard", "Discard", "Ignorer", "Descartar"),
         new("doc.unsavedDocument", "an unsaved document", "un document non enregistré", "un documento sin guardar"),

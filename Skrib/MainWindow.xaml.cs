@@ -2017,24 +2017,24 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         // text is read and written without touching another thread's XAML state.
         // Startup prompt shared by every launch shape (.txt/.md association, command line, plain
         // launch): the newer-backup offer only makes sense for a document opened by the launch,
-        // the draft offer for the untitled work it would otherwise hide.
+        // the draft offer for the unsaved work that launch does not hold.
         public async Task OfferStartupRecoveryAsync()
         {
             await OfferBackupRestoreAsync();
             await OfferDraftRestoreAsync();
         }
 
-        // Writes the draft only for a document that has no path: once a document is saved,
-        // its own file (and its .bak) already holds the work, so a draft would be a second
-        // copy written for nothing. An empty document has nothing to recover either.
+        // Writes the draft of any modified document, with the file it belongs to. A saved
+        // document's .bak only holds the last saved version, so the edits made since then are
+        // nowhere else until the next save. An empty document has nothing to recover.
         // Called only on idle boundaries — the timer tick and the startup prompt — never from
         // the typing path (Editor_TextChanged): a disk write must not run per keystroke.
         private void SaveDraft()
         {
             try
             {
-                if (!DraftFile.ShouldWrite(Editor.Text, _currentFile != null, _isDirty)) return;
-                DraftFile.Write(_draftFolder, Editor.Text);
+                if (!DraftFile.ShouldWrite(Editor.Text, _isDirty)) return;
+                DraftFile.Write(_draftFolder, Editor.Text, _currentFile?.Path);
             }
             catch (Exception ex)
             {
@@ -2049,20 +2049,30 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             catch (Exception ex) { Debug.Write($"Error deleting the draft: {ex.Message}"); }
         }
 
-        // Startup prompt: offers the draft of an untitled document. The timer ticks at most
-        // DraftIntervalSeconds ago, so the text lost to a crash is at most that fresh. The
-        // draft only enters the editor: nothing is written until the user saves.
+        // Offers the draft of the document the editor holds, named or untitled. The timer
+        // ticks at most DraftIntervalSeconds ago, so the text lost to a crash is at most that
+        // fresh. A draft of another file is left for the launch that reopens it, and the
+        // restored text only enters the editor: nothing is written until the user saves.
         public async Task OfferDraftRestoreAsync()
         {
             try
             {
                 _draftTimer?.Stop();
-                SaveDraft();
-                string? draft = DraftFile.Read(_draftFolder);
+                var draft = DraftFile.Read(_draftFolder);
                 _draftTimer?.Start();
-                if (!DraftFile.ShouldOffer(draft, Editor.Text))
+                string? documentPath = _currentFile?.Path;
+                var offer = DraftFile.DecideOffer(draft, Editor.Text, documentPath);
+                if (offer == DraftFile.Offer.None)
                 {
-                    ClearDraft();
+                    // Nothing to recover here. A draft of another file is kept for when that
+                    // file is opened; a draft that holds nothing, or that this document already
+                    // saved, is stale and would only prompt for nothing. A draft just restored
+                    // into a modified document is the live copy: it stays until the next save.
+                    bool holdsWork = draft is not null && DraftFile.ShouldKeep(draft.Text);
+                    bool savedAlready = holdsWork
+                        && DraftFile.IsSameDocument(draft!.DocumentPath, documentPath)
+                        && !_isDirty;
+                    if (!holdsWork || savedAlready) ClearDraft();
                     return;
                 }
                 if (this.Content?.XamlRoot == null)
@@ -2073,7 +2083,11 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 var dialog = new ContentDialog
                 {
                     Title = S("dialog.draft.title"),
-                    Content = string.Format(S("dialog.draft.body"), S("doc.unsavedDocument")),
+                    Content = string.Format(
+                        S(offer == DraftFile.Offer.Document ? "dialog.draft.bodyFile" : "dialog.draft.body"),
+                        offer == DraftFile.Offer.Document
+                            ? Path.GetFileName(draft!.DocumentPath)
+                            : S("doc.unsavedDocument")),
                     PrimaryButtonText = S("dialog.draft.open"),
                     CloseButtonText = S("dialog.draft.discard"),
                     DefaultButton = ContentDialogButton.Primary,
@@ -2088,7 +2102,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                     return;
                 }
 
-                SetEditorText(draft!);
+                SetEditorText(draft!.Text);
                 // Like a restored backup, the draft is not on disk: it stays modified until
                 // the user saves it.
                 _isDirty = true;
@@ -2302,6 +2316,9 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             else if (result == ContentDialogResult.Secondary)
             {
+                // The edits were abandoned on purpose: the draft of this document must not
+                // come back. A draft of the file about to be opened is left untouched.
+                if (DraftFile.BelongsTo(_draftFolder, _currentFile?.Path)) ClearDraft();
                 return true;
             }
             return false;
@@ -2656,6 +2673,9 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 // Outside edits to this document are reported from now on.
                 WatchCurrentFile();
                 SetEditorText(text);
+                // Work this file never received (a crash before the save) is offered here:
+                // the draft is tied to the file, so no other document can claim it.
+                await OfferDraftRestoreAsync();
             }
             catch (Exception ex)
             {
