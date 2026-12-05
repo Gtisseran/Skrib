@@ -568,7 +568,25 @@ namespace Skrib
             {
                 SelectAllInPreview();
                 e.Handled = true;
+                return;
             }
+            // Ctrl+G: the menu item shows the hint, this runs it. Ignored while previewing,
+            // where the caret belongs to a hidden editor.
+            if (e.Key == VirtualKey.G && IsControlDown() && !_showMarkdownPreview && !IsSearchFieldFocused())
+            {
+                GoToLine();
+                e.Handled = true;
+            }
+        }
+
+        // The search bar's fields are plain TextBoxes: Ctrl+G there would fight the field's own
+        // editing, and the command targets the editor anyway.
+        private bool IsSearchFieldFocused()
+        {
+            object? focused = this.Content?.XamlRoot is XamlRoot root
+                ? FocusManager.GetFocusedElement(root)
+                : null;
+            return ReferenceEquals(focused, SearchTextBox) || ReferenceEquals(focused, ReplaceTextBox);
         }
 
         private static bool IsControlDown()
@@ -964,6 +982,7 @@ namespace Skrib
 
             MenuSearch.Text = S("menu.search");
             MenuReplace.Text = S("menu.replace");
+            MenuGoToLine.Text = S("menu.goToLine");
             ReplaceButton.Content = S("search.replaceButton");
             ReplaceAllButton.Content = S("search.replaceAll");
             SearchTextBox.PlaceholderText = S("search.findPlaceholder");
@@ -1427,6 +1446,8 @@ namespace Skrib
                 {
                     if (text[i] == '\n') _lineStarts.Add(i + 1);
                 }
+                // The last line has no line break after it: a document always ends with one.
+                if (_lineStarts.Count == 0) _lineStarts.Add(0);
                 _lineStartsValid = true;
             }
 
@@ -2116,6 +2137,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 if (PreviewToggleButton != null) PreviewToggleButton.IsChecked = show;
                 // The edit menu targets the hidden editor, so disable it while previewing.
                 if (MenuEdit != null) MenuEdit.IsEnabled = !show;
+                // Go to line moves the caret in the editor, which is hidden while previewing.
+                if (MenuGoToLine != null) MenuGoToLine.IsEnabled = !show;
             }
             catch (Exception ex)
             {

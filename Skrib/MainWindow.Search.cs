@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
 using Windows.System;
 
 namespace Skrib
@@ -135,6 +137,79 @@ namespace Skrib
                 e.Handled = true;
             }
         }
+
+        #region Go to Line
+
+        private void MenuGoToLine_Click(object sender, RoutedEventArgs e)
+        {
+            GoToLine();
+        }
+
+        // Moves the caret to the start of the requested line, reusing the line starts the
+        // status bar keeps cached (rebuilt there when the text changed since). Markdown
+        // preview has no caret to move, so the command is ignored there.
+        private void GoToLine()
+        {
+            if (_showMarkdownPreview) return;
+            // Reading the caret info first is also what refreshes the cache.
+            UpdateCaretInfo();
+            if (_lineStarts.Count == 0) return;
+
+            var input = new TextBox
+            {
+                Text = LineNavigation.GetLineNumber(_lineStarts, Editor.SelectionStart).ToString(),
+            };
+            var body = new StackPanel { Spacing = 8 };
+            body.Children.Add(new TextBlock { Text = string.Format(S("dialog.goToLine.body"), _lineStarts.Count) });
+            body.Children.Add(input);
+
+            var dialog = new ContentDialog
+            {
+                Title = S("dialog.goToLine.title"),
+                Content = body,
+                PrimaryButtonText = S("dialog.goToLine.go"),
+                CloseButtonText = S("dialog.cancel"),
+                DefaultButton = ContentDialogButton.Primary,
+                RequestedTheme = LoadTheme(),
+                XamlRoot = this.Content.XamlRoot,
+            };
+            // The prompt is opened from the keyboard: the field takes the focus and selects
+            // the current line number, so typing replaces it.
+            dialog.Opened += (_, _) =>
+            {
+                input.Focus(FocusState.Programmatic);
+                input.SelectAll();
+            };
+            _ = ShowGoToLineAsync(dialog, input);
+        }
+
+        private async Task ShowGoToLineAsync(ContentDialog dialog, TextBox input)
+        {
+            try
+            {
+                // A line number that does not exist is refused inside the same prompt instead of
+                // closing it: a typo costs nothing.
+                while (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    int line = LineNavigation.ParseLineNumber(input.Text);
+                    int start = LineNavigation.GetLineStart(_lineStarts, line);
+                    if (start >= 0)
+                    {
+                        Editor.Focus(FocusState.Programmatic);
+                        Editor.Select(start, 0);
+                        return;
+                    }
+                    input.Text = string.Empty;
+                    input.PlaceholderText = string.Format(S("dialog.goToLine.invalid"), _lineStarts.Count);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error showing the go-to-line prompt: {ex.Message}");
+            }
+        }
+
+        #endregion
 
         private void MenuSearch_Click(object sender, RoutedEventArgs e)
         {

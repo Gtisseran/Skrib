@@ -185,6 +185,14 @@
                                 <KeyboardAccelerator Key="H" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="MenuGoToLine" Text="Aller à la ligne..." Click="MenuGoToLine_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8A1;" />
+                            </MenuFlyoutItem.Icon>
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="G" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
                     </MenuBarItem>
                     <MenuBarItem x:Name="MenuView" Title="Affichage">
                         <MenuFlyoutItem x:Name="MenuZoomIn" Text="Zoom avant" Click="ZoomIn_Click">
