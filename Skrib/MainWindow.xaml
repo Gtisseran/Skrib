@@ -161,6 +161,16 @@
                                 <KeyboardAccelerator Key="V" Modifiers="Control" Invoked="DisplayOnlyAccelerator_Invoked" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
+                        <!-- Ctrl+Shift+V is handled in RootGrid_KeyDown: the editor is focused,
+                             so the accelerator would never fire from a menu bar item. -->
+                        <MenuFlyoutItem x:Name="MenuPastePlain" Text="Coller sans mise en forme" Click="PastePlain_Click">
+                            <MenuFlyoutItem.Icon>
+                                <SymbolIcon Symbol="Paste" />
+                            </MenuFlyoutItem.Icon>
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="V" Modifiers="Control,Shift" Invoked="DisplayOnlyAccelerator_Invoked" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem x:Name="MenuSelectAll" Text="Tout sélectionner" Click="SelectAll_Click">
                             <MenuFlyoutItem.Icon>

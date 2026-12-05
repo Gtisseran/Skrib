@@ -43,6 +43,7 @@ public static class UiStrings
         new("menu.cut", "Cut", "Couper", "Cortar"),
         new("menu.copy", "Copy", "Copier", "Copiar"),
         new("menu.paste", "Paste", "Coller", "Pegar"),
+        new("menu.pastePlain", "Paste without formatting", "Coller sans mise en forme", "Pegar sin formato"),
         new("menu.selectAll", "Select All", "Tout sélectionner", "Seleccionar todo"),
         new("menu.search", "Find", "Rechercher", "Buscar"),
         new("menu.goToLine", "Go to line...", "Aller à la ligne...", "Ir a la línea..."),

@@ -41,6 +41,7 @@
     <Compile Include="..\Skrib\LineNavigation.cs" Link="LineNavigation.cs" />
     <Compile Include="..\Skrib\TimeStamp.cs" Link="TimeStamp.cs" />
     <Compile Include="..\Skrib\WindowPlacement.cs" Link="WindowPlacement.cs" />
+    <Compile Include="..\Skrib\PlainTextClipboard.cs" Link="PlainTextClipboard.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->

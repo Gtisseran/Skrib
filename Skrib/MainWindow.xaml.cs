@@ -35,6 +35,7 @@ namespace Skrib
         private MenuFlyoutItem? _contextCut;
         private MenuFlyoutItem? _contextCopy;
         private MenuFlyoutItem? _contextPaste;
+        private MenuFlyoutItem? _contextPastePlain;
         private MenuFlyoutItem? _contextSelectAll;
         private bool? _settingsWideLayout;
         private bool? _settingsComboBoxesStacked;
@@ -414,6 +415,9 @@ namespace Skrib
             _contextPaste = new MenuFlyoutItem { Text = "Coller", Icon = new SymbolIcon(Symbol.Paste), Tag = "paste" };
             _contextPaste.Click += Paste_Click;
 
+            _contextPastePlain = new MenuFlyoutItem { Text = "Coller sans mise en forme", Icon = new SymbolIcon(Symbol.Paste), Tag = "paste-plain" };
+            _contextPastePlain.Click += PastePlain_Click;
+
             _contextSelectAll = new MenuFlyoutItem { Text = "Tout sélectionner", Icon = new SymbolIcon(Symbol.SelectAll), Tag = "select-all" };
             _contextSelectAll.Click += SelectAll_Click;
 
@@ -424,6 +428,7 @@ namespace Skrib
             flyout.Items.Add(_contextCut);
             flyout.Items.Add(_contextCopy);
             flyout.Items.Add(_contextPaste);
+            flyout.Items.Add(_contextPastePlain);
             flyout.Items.Add(new MenuFlyoutSeparator());
             flyout.Items.Add(_contextSelectAll);
             Editor.ContextFlyout = flyout;
@@ -669,6 +674,14 @@ namespace Skrib
             if (e.Key == VirtualKey.G && IsControlDown() && !_showMarkdownPreview && !IsSearchFieldFocused())
             {
                 GoToLine();
+                e.Handled = true;
+                return;
+            }
+            // Ctrl+Shift+V pastes the clipboard text alone, without the formatting a browser
+            // or Word brings with it. The editor's native paste owns Ctrl+V only.
+            if (e.Key == VirtualKey.V && IsControlDown() && IsShiftDown() && !_showMarkdownPreview && !IsSearchFieldFocused())
+            {
+                _ = PasteWithoutFormattingAsync();
                 e.Handled = true;
                 return;
             }
@@ -1066,6 +1079,7 @@ namespace Skrib
             MenuCut.Text = S("menu.cut");
             MenuCopy.Text = S("menu.copy");
             MenuPaste.Text = S("menu.paste");
+            MenuPastePlain.Text = S("menu.pastePlain");
             MenuSelectAll.Text = S("menu.selectAll");
             MenuView.Title = S("menu.view");
             MenuZoomIn.Text = S("menu.zoomIn");
@@ -1079,6 +1093,7 @@ namespace Skrib
             if (_contextCut != null) _contextCut.Text = S("menu.cut");
             if (_contextCopy != null) _contextCopy.Text = S("menu.copy");
             if (_contextPaste != null) _contextPaste.Text = S("menu.paste");
+            if (_contextPastePlain != null) _contextPastePlain.Text = S("menu.pastePlain");
             if (_contextSelectAll != null) _contextSelectAll.Text = S("menu.selectAll");
 
             MenuSearch.Text = S("menu.search");
@@ -2200,6 +2215,57 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             Editor.PasteFromClipboard();
         }
 
+        // Ctrl+Shift+V: pastes the clipboard text only, so a copy from a browser or Word no
+        // longer brings its font and layout into the note.
+        private void PastePlain_Click(object sender, RoutedEventArgs e)
+        {
+            _ = PasteWithoutFormattingAsync();
+        }
+
+        private async Task PasteWithoutFormattingAsync()
+        {
+            try
+            {
+                var view = Clipboard.GetContent();
+                string? text = PlainTextClipboard.PickPlainText(
+                    await ReadClipboardTextAsync(view, "StandardTextFormat", "Text"));
+                if (!PlainTextClipboard.HasInsertableText(text))
+                {
+                    return;
+                }
+
+                string plain = PlainTextClipboard.Normalize(text);
+                // Replacing the selection is what Paste does; the caret follows the text.
+                Editor.SelectedText = plain;
+                Editor.Focus(FocusState.Programmatic);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error pasting without formatting: {ex.Message}");
+            }
+        }
+
+        // Text as the source application put it on the clipboard, for one flavor; null when the
+        // flavor is absent. Each format needs its own read: GetTextAsync only decodes Text and
+        // UnicodeText, which is why the HTML and RTF flavors are never read here.
+        private static async Task<PlainTextClipboard.Flavor?> ReadClipboardTextAsync(DataPackageView view, params string[] formatIds)
+        {
+            foreach (string formatId in formatIds)
+            {
+                if (!view.Contains(formatId)) continue;
+                try
+                {
+                    return new PlainTextClipboard.Flavor(formatId, await view.GetTextAsync(formatId));
+                }
+                catch (Exception ex)
+                {
+                    // A flavor that cannot be decoded falls through to the next one.
+                    Debug.Write($"Error reading the {formatId} clipboard flavor: {ex.Message}");
+                }
+            }
+            return null;
+        }
+
         private void SelectAll_Click(object sender, RoutedEventArgs e)
         {
             Editor.SelectAll();
@@ -2284,9 +2350,11 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 // The edit menu targets the hidden editor, so disable it while previewing.
                 if (MenuEdit != null) MenuEdit.IsEnabled = !show;
                 // Go to line moves the caret in the editor, which is hidden while previewing,
-                // and the timestamp is inserted there too.
+                // and the timestamp is inserted there too; the Edit menu already carries the
+                // paste commands.
                 if (MenuGoToLine != null) MenuGoToLine.IsEnabled = !show;
                 if (MenuTimeDate != null) MenuTimeDate.IsEnabled = !show;
+                if (MenuPastePlain != null) MenuPastePlain.IsEnabled = !show;
             }
             catch (Exception ex)
             {
