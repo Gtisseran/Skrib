@@ -37,6 +37,7 @@
     <Compile Include="..\Skrib\LaunchHandoff.cs" Link="LaunchHandoff.cs" />
     <Compile Include="..\Skrib\SafeFileWriter.cs" Link="SafeFileWriter.cs" />
     <Compile Include="..\Skrib\BackupFile.cs" Link="BackupFile.cs" />
+    <Compile Include="..\Skrib\DraftFile.cs" Link="DraftFile.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->

@@ -54,15 +54,18 @@ namespace Skrib
                 _window = window;
                 window.Activate();
 
-                // A launch that opens a document also offers a newer backup (see
-                // OfferBackupRestoreAsync, which decides): that is the run the .bak is about.
+                // Every launch shape ends on OfferStartupRecoveryAsync: it offers a newer
+                // backup for the opened document (see OfferBackupRestoreAsync, which decides)
+                // and a draft of untitled work left by an earlier session.
                 // Opening a document in a running instance goes through OnAppActivated and
                 // never prompts, so routine navigation stays dialog-free.
                 var fileToOpen = GetFileFromArgs(activatedArgs);
                 if (fileToOpen != null)
                 {
                     await window.OpenFileFromStorageFileAsync(fileToOpen);
-                    await window.OfferBackupRestoreAsync();
+                    // Newer backup (the .bak of the opened document) and the untitled draft,
+                    // which the launch would otherwise hide.
+                    await window.OfferStartupRecoveryAsync();
                     return;
                 }
 
@@ -73,8 +76,13 @@ namespace Skrib
                 if (pathToOpen != null)
                 {
                     await window.OpenFileFromPathAsync(pathToOpen);
-                    await window.OfferBackupRestoreAsync();
+                    await window.OfferStartupRecoveryAsync();
+                    return;
                 }
+
+                // Plain launch: an unsaved draft from an earlier session is the only copy
+                // of that work, so it is offered instead of being left on disk unseen.
+                await window.OfferStartupRecoveryAsync();
             }
             catch (Exception ex)
             {
