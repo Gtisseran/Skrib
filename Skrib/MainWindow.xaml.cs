@@ -1182,6 +1182,7 @@ namespace Skrib
             else
             {
                 ExternalReloadButton.Content = S("dialog.external.reload");
+                ExternalCompareButton.Content = S("dialog.external.compare");
                 ExternalDismissButton.Content = S("dialog.external.keep");
             }
         }
@@ -2198,6 +2199,12 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             ExternalReloadButton.Content = decision == ExternalChange.Decision.WarnMissing
                 ? S("menu.saveAs")
                 : S("dialog.external.reload");
+            // Comparing only makes sense while a version is on disk to compare with.
+            ExternalCompareButton.Content = S("dialog.external.compare");
+            ExternalCompareButton.Visibility = decision is ExternalChange.Decision.OfferReload
+                or ExternalChange.Decision.Warn
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             ExternalDismissButton.Content = S("dialog.external.keep");
             ExternalChangeBar.Visibility = Visibility.Visible;
         }
@@ -2238,6 +2245,96 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             {
                 await ShowErrorAsync(S("error.readFile"), ex.Message);
             }
+        }
+
+        // Shows what reloading would change before the user chooses: the lines only the editor
+        // holds would be lost, the lines only the file holds would arrive.
+        private async void ExternalCompare_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string? path = _currentFile?.Path;
+                if (string.IsNullOrEmpty(path) || this.Content?.XamlRoot == null) return;
+
+                byte[] bytes = await Task.Run(() => File.ReadAllBytes(path));
+                var (diskText, _) = TextFileCodec.Decode(bytes);
+                var diff = LineDiff.Compare(Editor.Text, diskText);
+
+                var panel = new StackPanel { Spacing = 2 };
+                if (diff.IsEmpty)
+                {
+                    panel.Children.Add(DiffNote(S("dialog.diff.empty")));
+                }
+                else
+                {
+                    panel.Children.Add(DiffNote(string.Format(S("dialog.diff.summary"), diff.DiskOnly, diff.EditorOnly)));
+                    panel.Children.Add(DiffNote(S("dialog.diff.legend")));
+                    foreach (var row in diff.Rows) panel.Children.Add(DiffLine(row));
+                    if (diff.Truncated)
+                    {
+                        panel.Children.Add(DiffNote(string.Format(S("dialog.diff.truncated"), diff.Rows.Count)));
+                    }
+                }
+
+                var dialog = new ContentDialog
+                {
+                    Title = S("dialog.diff.title"),
+                    Content = new ScrollViewer
+                    {
+                        Content = panel,
+                        MaxHeight = 460,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    },
+                    CloseButtonText = S("dialog.diff.close"),
+                    RequestedTheme = LoadTheme(),
+                    XamlRoot = this.Content.XamlRoot,
+                };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(S("error.readFile"), ex.Message);
+            }
+        }
+
+        private static TextBlock DiffNote(string text)
+        {
+            return new TextBlock
+            {
+                Text = text,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 0, 4),
+            };
+        }
+
+        // One line of the comparison, monospace so the two columns of the document stay aligned.
+        // The colours read on both the light and the dark dialog.
+        private static TextBlock DiffLine(LineDiff.Row row)
+        {
+            string prefix = row.Kind switch
+            {
+                LineDiff.Kind.DiskOnly => "+ ",
+                LineDiff.Kind.EditorOnly => "- ",
+                _ => "  ",
+            };
+            var block = new TextBlock
+            {
+                Text = prefix + row.Text,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12,
+                TextWrapping = TextWrapping.NoWrap,
+            };
+            if (row.Kind == LineDiff.Kind.DiskOnly)
+            {
+                block.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x2E, 0x9E, 0x4F));
+            }
+            else if (row.Kind == LineDiff.Kind.EditorOnly)
+            {
+                block.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xD1, 0x34, 0x38));
+            }
+            return block;
         }
 
         // The editor's version stays: the next save replaces the other program's work, which is

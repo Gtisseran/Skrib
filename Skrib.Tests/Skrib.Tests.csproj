@@ -44,6 +44,7 @@
     <Compile Include="..\Skrib\PlainTextClipboard.cs" Link="PlainTextClipboard.cs" />
     <Compile Include="..\Skrib\ResumeSession.cs" Link="ResumeSession.cs" />
     <Compile Include="..\Skrib\ExternalChange.cs" Link="ExternalChange.cs" />
+    <Compile Include="..\Skrib\LineDiff.cs" Link="LineDiff.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->

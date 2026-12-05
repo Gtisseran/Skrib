@@ -344,6 +344,8 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                VerticalAlignment="Center" TextWrapping="Wrap" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button x:Name="ExternalCompareButton" Click="ExternalCompare_Click" Padding="8,4"
+                                VerticalAlignment="Center" Visibility="Collapsed" Content="Comparer…" />
                         <Button x:Name="ExternalReloadButton" Click="ExternalReload_Click" Padding="8,4"
                                 VerticalAlignment="Center" Content="Recharger" />
                         <Button x:Name="ExternalDismissButton" Click="ExternalDismiss_Click" Padding="8,4"
