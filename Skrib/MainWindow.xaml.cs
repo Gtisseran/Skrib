@@ -1303,6 +1303,10 @@ namespace Skrib
             UpdateMarkdownViewState();
         }
 
+        // Text last loaded programmatically, used to recognise a delayed TextChanged as
+        // part of the load rather than as a user edit (see Editor_TextChanged).
+        private string? _loadedText;
+
         // Sets editor text without flagging the document as dirty.
         private void SetEditorText(string text)
         {
@@ -1313,6 +1317,10 @@ namespace Skrib
             }
             finally
             {
+                // What the TextBox actually holds, not the file text: it normalises line
+                // breaks ("\r\n" becomes "\r"), so comparing against the raw text would
+                // always look like an edit.
+                _loadedText = Editor.Text;
                 _suppressDirty = false;
             }
             _isDirty = false;
@@ -1357,6 +1365,17 @@ namespace Skrib
             {
                 return;
             }
+            // WinUI raises a second TextChanged a few milliseconds after the text is set
+            // programmatically (seen when a document is replaced while one is displayed).
+            // It carries the very text we just loaded, so it is not a user edit: without
+            // this, opening a file left the document "modified" and the next open asked
+            // to save it.
+            if (_loadedText is not null && string.Equals(Editor.Text, _loadedText, StringComparison.Ordinal))
+            {
+                _loadedText = null;
+                return;
+            }
+            _loadedText = null;
             _isDirty = true;
             QueueUiRefresh();
             if (SearchBar.Visibility == Visibility.Visible)
