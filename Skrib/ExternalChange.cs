@@ -4,21 +4,20 @@ using System.IO;
 namespace Skrib;
 
 /// <summary>
-/// Decides what an outside edit to the open document means for the editor. A file changed by
-/// another program is work the document does not hold; reloading it without asking would
-/// throw away the editor's copy, and skipping it would let the next save overwrite that work.
-/// The window compares the file's timestamp on a timer and asks this class what to do.
-/// Deliberately free of any WinUI dependency so the rule stays verifiable headlessly (same
-/// contract as BackupFile / TextFileCodec).
+/// Detects a rewrite of the open file by another program, so the editor can offer to reload
+/// the version on disk instead of overwriting it at the next save. The window compares the
+/// file's timestamp on a timer; this class holds the whole rule: what counts as a change, and
+/// what the editor should do about it. Deliberately free of any WinUI dependency so the rule
+/// stays verifiable headlessly (same contract as BackupFile / TextFileCodec).
 /// </summary>
 public static class ExternalChange
 {
     /// <summary>
-    /// What the editor should do about a change notification for the open file.
+    /// What the editor should do about the open file.
     /// </summary>
     public enum Decision
     {
-        /// <summary>Nothing to do: no file, no pending change, or the file is gone.</summary>
+        /// <summary>Nothing to do: no file, no change, or the file is gone.</summary>
         Ignore,
 
         /// <summary>The file was rewritten and the editor can re-read it in place (not modified).</summary>
@@ -29,34 +28,42 @@ public static class ExternalChange
     }
 
     /// <summary>
-    /// Whether <paramref name="path"/> changed after <paramref name="knownWriteTimeUtc"/>, the
-    /// timestamp of the version the editor holds. A file that is gone (deleted or renamed by
-    /// the other program) or a timestamp that cannot be read is not a change to reload.
+    /// Current write time of <paramref name="path"/>, or null when there is no file to compare
+    /// (no path, deleted, unreadable). This is both the reference taken at open/save time and
+    /// what the periodic check reads back.
     /// </summary>
-    public static bool IsNewerThanKnown(string? path, DateTime? knownWriteTimeUtc)
+    public static DateTime? WriteTimeUtc(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return false;
+        if (string.IsNullOrWhiteSpace(path)) return null;
         try
         {
-            if (!File.Exists(path)) return false;
-            var last = File.GetLastWriteTimeUtc(path);
-            // File systems store timestamps with a coarse resolution: a change within the
-            // save's own second is the editor's write, not a later one.
-            return knownWriteTimeUtc is null || last > knownWriteTimeUtc.Value.AddMilliseconds(1);
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
         }
         catch (IOException)
         {
-            return false;
+            return null;
         }
         catch (UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 
     /// <summary>
-    /// Action for a change notification: an unsaved document must be told, a saved one only
-    /// asked to reload. <paramref name="documentPath"/> is null for an untitled document.
+    /// Whether <paramref name="path"/> changed after <paramref name="knownWriteTimeUtc"/>, the
+    /// timestamp of the version the editor holds. File systems store timestamps with a coarse
+    /// resolution, so a change within that same instant is the editor's own write; a file that
+    /// is gone is not a change to reload.
+    /// </summary>
+    public static bool IsNewerThanKnown(string? path, DateTime? knownWriteTimeUtc)
+    {
+        var last = WriteTimeUtc(path);
+        return last is not null && (knownWriteTimeUtc is null || last.Value > knownWriteTimeUtc.Value.AddMilliseconds(1));
+    }
+
+    /// <summary>
+    /// Action for a change: an unsaved document must be told, a saved one only asked to reload.
+    /// <paramref name="documentPath"/> is null for an untitled document.
     /// </summary>
     public static Decision Decide(string? documentPath, bool changed, bool isModified)
     {

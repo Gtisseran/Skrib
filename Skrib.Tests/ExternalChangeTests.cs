@@ -26,6 +26,18 @@ public class ExternalChangeTests : IDisposable
     }
 
     [Fact]
+    public void WriteTimeUtc_IsTheReferenceOfTheOpenFile()
+    {
+        // Untitled or missing file: no timestamp, so the periodic check never compares one.
+        Assert.Null(ExternalChange.WriteTimeUtc(null));
+        Assert.Null(ExternalChange.WriteTimeUtc(""));
+        Assert.Null(ExternalChange.WriteTimeUtc(FilePath));
+
+        SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("saved"));
+        Assert.Equal(File.GetLastWriteTimeUtc(FilePath), ExternalChange.WriteTimeUtc(FilePath));
+    }
+
+    [Fact]
     public void IsNewerThanKnown_FalseForTheVersionTheEditorSaved()
     {
         SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("saved"));

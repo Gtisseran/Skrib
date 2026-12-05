@@ -2121,36 +2121,24 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         {
             ExternalChangeBar.Visibility = Visibility.Collapsed;
             _externalChangeDismissedAt = null;
-            _knownWriteTimeUtc = ReadWriteTimeUtc(_currentFile?.Path);
+            _knownWriteTimeUtc = ExternalChange.WriteTimeUtc(_currentFile?.Path);
         }
 
-        private static DateTime? ReadWriteTimeUtc(string? path)
-        {
-            try
-            {
-                return string.IsNullOrWhiteSpace(path) || !File.Exists(path)
-                    ? null
-                    : File.GetLastWriteTimeUtc(path);
-            }
-            catch (Exception ex)
-            {
-                Debug.Write($"Error reading the file timestamp: {ex.Message}");
-                return null;
-            }
-        }
-
+        // One tick: show the bar while the file is newer than the version the editor holds.
+        // Nothing counts as handled until the user chooses — reloading, or dismissing, which
+        // moves both timestamps to the version on disk.
         private void CheckExternalChange()
         {
             try
             {
                 string? path = _currentFile?.Path;
-                if (string.IsNullOrEmpty(path) || !ExternalChange.IsNewerThanKnown(path, _knownWriteTimeUtc)) return;
-                // A file at this timestamp was already dismissed: the user chose their version.
-                DateTime? current = ReadWriteTimeUtc(path);
-                if (current is not null && current == _externalChangeDismissedAt) return;
-
-                var decision = ExternalChange.Decide(path, true, _isDirty);
+                var decision = ExternalChange.Decide(path,
+                    ExternalChange.IsNewerThanKnown(path, _knownWriteTimeUtc), _isDirty);
                 if (decision == ExternalChange.Decision.Ignore) return;
+                // No need to restore a sentence already on screen, and no flicker per tick.
+                if (ExternalChangeBar.Visibility == Visibility.Visible) return;
+                var reloaded = ExternalChange.WriteTimeUtc(path);
+                if (reloaded is not null && reloaded == _externalChangeDismissedAt) return;
                 ShowExternalChange(decision);
             }
             catch (Exception ex)
@@ -2191,7 +2179,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 SetEditorText(text);
                 UpdateFormatText();
                 // The version just read is the one now on screen: changes from here on are new.
-                _knownWriteTimeUtc = ReadWriteTimeUtc(path);
+                _knownWriteTimeUtc = ExternalChange.WriteTimeUtc(path);
             }
             catch (Exception ex)
             {
@@ -2204,10 +2192,10 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         private void ExternalDismiss_Click(object sender, RoutedEventArgs e)
         {
             ExternalChangeBar.Visibility = Visibility.Collapsed;
-            // Remembered per version: a later rewrite of the file is a new change to report.
-            _externalChangeDismissedAt = ReadWriteTimeUtc(_currentFile?.Path);
-            // The editor wins from now on, so the next save is not reported back as external.
-            _knownWriteTimeUtc = _externalChangeDismissedAt;
+            // The editor wins for this version: no more prompts for it, and the next save is
+            // not reported back as external. A later rewrite has a new timestamp and reports.
+            _knownWriteTimeUtc = ExternalChange.WriteTimeUtc(_currentFile?.Path);
+            _externalChangeDismissedAt = _knownWriteTimeUtc;
         }
 
         #endregion
