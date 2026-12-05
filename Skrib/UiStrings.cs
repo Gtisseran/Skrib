@@ -31,6 +31,7 @@ public static class UiStrings
         new("recent.clear", "Clear list", "Vider la liste", "Vaciar la lista"),
         new("menu.save", "Save", "Enregistrer", "Guardar"),
         new("menu.saveAs", "Save As...", "Enregistrer sous...", "Guardar como..."),
+        new("menu.restoreBackup", "Restore backup", "Restaurer la sauvegarde", "Restaurar la copia de seguridad"),
         new("menu.exit", "Exit", "Quitter", "Salir"),
         new("menu.edit", "Edit", "Édition", "Editar"),
         new("menu.undo", "Undo", "Annuler", "Deshacer"),
@@ -89,6 +90,8 @@ public static class UiStrings
         new("error.fileTooLarge", "This file is too large to open ({0} MB max).", "Ce fichier est trop volumineux pour être ouvert ({0} Mo max).", "Este archivo es demasiado grande para abrirse ({0} MB máx.)."),
         new("error.open", "Open error", "Erreur lors de l'ouverture", "Error al abrir"),
         new("error.save", "Save error", "Erreur lors de l'enregistrement", "Error al guardar"),
+        new("error.restoreBackup", "Unable to restore the backup", "Impossible de restaurer la sauvegarde", "No se puede restaurar la copia de seguridad"),
+        new("error.noBackup", "This document has no backup to restore.", "Ce document n'a pas de sauvegarde à restaurer.", "Este documento no tiene ninguna copia de seguridad que restaurar."),
         new("saveAs.txtType", "Text Document", "Document texte (.txt)", "Documento de texto (.txt)"),
         new("saveAs.mdType", "Markdown", "Markdown (.md)", "Markdown (.md)"),
     };

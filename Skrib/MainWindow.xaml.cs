@@ -930,6 +930,7 @@ namespace Skrib
             MenuRecent.Text = S("recent.title");
             MenuSave.Text = S("menu.save");
             MenuSaveAs.Text = S("menu.saveAs");
+            MenuRestoreBackup.Text = S("menu.restoreBackup");
             MenuExit.Text = S("menu.exit");
 
             MenuEdit.Title = S("menu.edit");
@@ -1488,6 +1489,47 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         private async void SaveAsFile_Click(object sender, RoutedEventArgs e)
         {
             try { await SaveAsAsync(); } catch (Exception ex) { await ShowErrorAsync(S("error.save"), ex.Message); }
+        }
+
+        // Puts the previous version back in the editor: the backup of the current document is
+        // read, decoded and shown, and the document is marked modified so the restore only
+        // reaches the disk through an explicit save (which keeps the discarded version as the
+        // new .bak). Nothing is written here, so an accidental invocation costs nothing.
+        private async void RestoreBackup_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string? path = _currentFile?.Path;
+                if (!BackupFile.Exists(path))
+                {
+                    await ShowErrorAsync(S("error.restoreBackup"), S("error.noBackup"));
+                    return;
+                }
+                // Restoring replaces what is on screen: unsaved work is saved or dropped
+                // first, exactly like opening another document.
+                if (!await AskSaveIfNeededAsync())
+                {
+                    return;
+                }
+
+                string backupPath = BackupFile.GetPath(path!);
+                // The read runs off the UI thread for the same reason as the save.
+                byte[] bytes = await Task.Run(() => File.ReadAllBytes(backupPath));
+                var (text, encoding) = TextFileCodec.Decode(bytes);
+                // The backup carries its own encoding and line endings: reusing them keeps
+                // the restored text byte-compatible with the version it came from.
+                _currentFileEncoding = encoding;
+                _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
+                SetEditorText(text);
+                // SetEditorText clears the flag: the restored text is not on disk yet, so the
+                // document is modified until the user saves it.
+                _isDirty = true;
+                UpdateTitle();
+            }
+            catch (Exception ex)
+            {
+                await ShowErrorAsync(S("error.restoreBackup"), ex.Message);
+            }
         }
 
         // HResult for E_ACCESSDENIED (0x80070005): the save target is locked or access denied.

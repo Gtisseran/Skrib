@@ -13,7 +13,7 @@ namespace Skrib;
 public static class SafeFileWriter
 {
     /// <summary>Suffix of the backup holding the version replaced by the last save.</summary>
-    public const string BackupExtension = ".bak";
+    public const string BackupExtension = BackupFile.Extension;
 
     /// <summary>Suffix of the temporary file written before the atomic replace.</summary>
     public const string TempSuffix = ".skrib-save.tmp";
@@ -44,7 +44,7 @@ public static class SafeFileWriter
                 // version saved before it must still be there. ReplaceFile overwrites an
                 // existing backup itself, in the same operation that swaps the document.
                 // Same directory as the destination, so the replace stays a single rename.
-                File.Replace(tempPath, path, path + BackupExtension, ignoreMetadataErrors: true);
+                File.Replace(tempPath, path, BackupFile.GetPath(path), ignoreMetadataErrors: true);
             }
             else
             {
