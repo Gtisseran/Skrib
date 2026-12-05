@@ -7,6 +7,9 @@ namespace Skrib;
 /// <summary>Encodings the editor can open and write back unchanged.</summary>
 public enum TextFileEncoding { Utf8NoBom, Utf8Bom, Utf16Le, Utf16Be, Ansi }
 
+/// <summary>Line-ending conventions the editor can open and write back unchanged.</summary>
+public enum LineEnding { Lf, CrLf, Cr }
+
 /// <summary>
 /// Byte-level text file codec: detects the encoding at open time (BOM, then strict
 /// UTF-8 validation, then the legacy ANSI code page) and re-encodes with the same one
@@ -56,16 +59,88 @@ public static class TextFileCodec
         }
     }
 
-    public static byte[] Encode(string text, TextFileEncoding encoding)
+    public static byte[] Encode(string text, TextFileEncoding encoding, LineEnding lineEnding)
     {
+        string body = ApplyLineEnding(text, lineEnding);
         return encoding switch
         {
-            TextFileEncoding.Utf8Bom => Concat(Utf8BomBytes, Utf8Body.GetBytes(text)),
-            TextFileEncoding.Utf16Le => Concat(Utf16LeBomBytes, Utf16LeBody.GetBytes(text)),
-            TextFileEncoding.Utf16Be => Concat(Utf16BeBomBytes, Utf16BeBody.GetBytes(text)),
-            TextFileEncoding.Ansi => Ansi.GetBytes(text),
-            _ => Utf8Body.GetBytes(text),
+            TextFileEncoding.Utf8Bom => Concat(Utf8BomBytes, Utf8Body.GetBytes(body)),
+            TextFileEncoding.Utf16Le => Concat(Utf16LeBomBytes, Utf16LeBody.GetBytes(body)),
+            TextFileEncoding.Utf16Be => Concat(Utf16BeBomBytes, Utf16BeBody.GetBytes(body)),
+            TextFileEncoding.Ansi => Ansi.GetBytes(body),
+            _ => Utf8Body.GetBytes(body),
         };
+    }
+
+    /// <summary>
+    /// Dominant line-ending convention of a decoded file, so a save can reproduce it. A file
+    /// with no line break has no convention: CRLF is assumed, Windows' default for notes.
+    /// </summary>
+    public static LineEnding DetectLineEnding(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return LineEnding.CrLf;
+
+        int crlf = 0, lf = 0, cr = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\r')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '\n')
+                {
+                    crlf++;
+                    i++;
+                }
+                else
+                {
+                    cr++;
+                }
+            }
+            else if (text[i] == '\n')
+            {
+                lf++;
+            }
+        }
+
+        if (crlf > 0 && crlf >= lf && crlf >= cr) return LineEnding.CrLf;
+        if (lf > 0 && lf >= cr) return LineEnding.Lf;
+        if (cr > 0) return LineEnding.Cr;
+        return LineEnding.CrLf;
+    }
+
+    /// <summary>
+    /// Rewrites every line break to <paramref name="lineEnding"/>. The editor hands back a
+    /// single CR per break (TextBox normalises on load), so all three forms are accepted.
+    /// </summary>
+    public static string ApplyLineEnding(string? text, LineEnding lineEnding)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? string.Empty;
+
+        string breakText = lineEnding switch
+        {
+            LineEnding.Lf => "\n",
+            LineEnding.Cr => "\r",
+            _ => "\r\n",
+        };
+
+        var result = new StringBuilder(text.Length + (text.Length / 40));
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == '\r')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '\n') i++;
+                result.Append(breakText);
+            }
+            else if (c == '\n')
+            {
+                result.Append(breakText);
+            }
+            else
+            {
+                result.Append(c);
+            }
+        }
+        return result.ToString();
     }
 
     private static bool StartsWith(byte[] bytes, byte[] prefix)

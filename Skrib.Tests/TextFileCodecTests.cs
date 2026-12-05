@@ -90,7 +90,7 @@ public class TextFileCodecTests
                      TextFileEncoding.Utf16Be,
                  })
         {
-            var (decoded, detected) = TextFileCodec.Decode(TextFileCodec.Encode(text, encoding));
+            var (decoded, detected) = TextFileCodec.Decode(TextFileCodec.Encode(text, encoding, LineEnding.Lf));
             Assert.Equal(text, decoded);
             Assert.Equal(encoding, detected);
         }
@@ -104,6 +104,85 @@ public class TextFileCodecTests
         var bytes = new byte[] { 0xE9, 0x41 };
         var (text, encoding) = TextFileCodec.Decode(bytes);
         Assert.Equal(TextFileEncoding.Ansi, encoding);
-        Assert.Equal(bytes, TextFileCodec.Encode(text, encoding));
+        Assert.Equal(bytes, TextFileCodec.Encode(text, encoding, LineEnding.CrLf));
+    }
+
+    [Fact]
+    public void DetectLineEnding_RecognisesEachConvention()
+    {
+        Assert.Equal(LineEnding.Lf, TextFileCodec.DetectLineEnding("a\nb\nc"));
+        Assert.Equal(LineEnding.CrLf, TextFileCodec.DetectLineEnding("a\r\nb\r\nc"));
+        Assert.Equal(LineEnding.Cr, TextFileCodec.DetectLineEnding("a\rb\rc"));
+    }
+
+    [Fact]
+    public void DetectLineEnding_UsesTheDominantConvention()
+    {
+        // Two LF against one CRLF: the file is a Unix file with a stray Windows break.
+        Assert.Equal(LineEnding.Lf, TextFileCodec.DetectLineEnding("a\nb\nc\r\nd"));
+        Assert.Equal(LineEnding.CrLf, TextFileCodec.DetectLineEnding("a\r\nb\r\nc\nd"));
+        Assert.Equal(LineEnding.Cr, TextFileCodec.DetectLineEnding("a\rb\rc\nd"));
+        // A lone CRLF is not a pair of breaks.
+        Assert.Equal(LineEnding.CrLf, TextFileCodec.DetectLineEnding("a\r\nb"));
+    }
+
+    [Fact]
+    public void DetectLineEnding_DefaultsToCrLfWithoutAnyBreak()
+    {
+        Assert.Equal(LineEnding.CrLf, TextFileCodec.DetectLineEnding("single line"));
+        Assert.Equal(LineEnding.CrLf, TextFileCodec.DetectLineEnding(string.Empty));
+        Assert.Equal(LineEnding.CrLf, TextFileCodec.DetectLineEnding(null));
+    }
+
+    [Fact]
+    public void ApplyLineEnding_NormalisesTheEditorCrBreaks()
+    {
+        // The TextBox hands back a single CR per break, whatever the file used.
+        Assert.Equal("a\nb", TextFileCodec.ApplyLineEnding("a\rb", LineEnding.Lf));
+        Assert.Equal("a\r\nb", TextFileCodec.ApplyLineEnding("a\rb", LineEnding.CrLf));
+        Assert.Equal("a\rb", TextFileCodec.ApplyLineEnding("a\rb", LineEnding.Cr));
+        // Input breaks of any form are collapsed to one break each.
+        Assert.Equal("a\nb\nc", TextFileCodec.ApplyLineEnding("a\r\nb\nc", LineEnding.Lf));
+        Assert.Equal("a\r\nb", TextFileCodec.ApplyLineEnding("a\r\nb", LineEnding.CrLf));
+    }
+
+    [Fact]
+    public void Save_PreservesLfBytesAfterTheEditorNormalisedTheBreaks()
+    {
+        // The regression this guards: opening an LF file and saving it back wrote CRLF.
+        var original = Encoding.UTF8.GetBytes("# Title\n\ntext\n");
+        var (text, encoding) = TextFileCodec.Decode(original);
+        var ending = TextFileCodec.DetectLineEnding(text);
+
+        // What the TextBox holds: every break is a single CR.
+        string editorText = text.Replace("\r\n", "\r").Replace("\n", "\r");
+
+        Assert.Equal(original, TextFileCodec.Encode(editorText, encoding, ending));
+    }
+
+    [Fact]
+    public void Save_PreservesCrLfBytesAfterTheEditorNormalisedTheBreaks()
+    {
+        var original = Encoding.UTF8.GetBytes("# Title\r\n\r\ntext\r\n");
+        var (text, encoding) = TextFileCodec.Decode(original);
+        var ending = TextFileCodec.DetectLineEnding(text);
+
+        string editorText = text.Replace("\r\n", "\r").Replace("\n", "\r");
+
+        Assert.Equal(original, TextFileCodec.Encode(editorText, encoding, ending));
+    }
+
+    [Fact]
+    public void Save_PreservesTheDominantConventionOfAMixedFile()
+    {
+        var original = Encoding.UTF8.GetBytes("a\nb\nc\r\nd");
+        var (text, encoding) = TextFileCodec.Decode(original);
+        var ending = TextFileCodec.DetectLineEnding(text);
+
+        string editorText = text.Replace("\r\n", "\r").Replace("\n", "\r");
+        var saved = TextFileCodec.Encode(editorText, encoding, ending);
+
+        // Mixed input is unified on the dominant convention rather than kept as is.
+        Assert.Equal(Encoding.UTF8.GetBytes("a\nb\nc\nd"), saved);
     }
 }

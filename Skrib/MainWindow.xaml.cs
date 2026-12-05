@@ -54,6 +54,10 @@ namespace Skrib
         // Encoding of the currently open file, detected at open time and reused at
         // save time so an ANSI or UTF-16 file is not silently rewritten as UTF-8.
         private TextFileEncoding _currentFileEncoding = TextFileEncoding.Utf8NoBom;
+        // Line-ending convention of the open file, detected at open time and re-applied at
+        // save time: the TextBox normalises every break to CR, so writing Editor.Text raw
+        // would turn an LF file into CRLF on the first save.
+        private LineEnding _currentFileLineEnding = LineEnding.CrLf;
         // Rejects files too large to edit smoothly in a plain TextBox (the re-wrap
         // and the caret scan are O(document)); 10 MB covers any realistic text note.
         private const long MaxOpenFileBytes = 10L * 1024 * 1024;
@@ -1440,8 +1444,9 @@ namespace Skrib
                 SetEditorText(string.Empty);
                 _currentFile = null;
                 _isDirty = false;
-                // A fresh document saves in the default encoding again.
+                // A fresh document saves in the default encoding and line endings again.
                 _currentFileEncoding = TextFileEncoding.Utf8NoBom;
+                _currentFileLineEnding = LineEnding.CrLf;
                 UpdateTitle();
                 UpdateCaretInfo();
             }
@@ -1496,7 +1501,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             try
             {
-                await FileIO.WriteBytesAsync(_currentFile, TextFileCodec.Encode(Editor.Text, _currentFileEncoding));
+                await FileIO.WriteBytesAsync(_currentFile,
+                    TextFileCodec.Encode(Editor.Text, _currentFileEncoding, _currentFileLineEnding));
             }
             catch (FileNotFoundException)
             {
@@ -1540,7 +1546,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             var file = await picker.PickSaveFileAsync();
             if (file == null) return false;
-            await FileIO.WriteBytesAsync(file, TextFileCodec.Encode(Editor.Text, _currentFileEncoding));
+            await FileIO.WriteBytesAsync(file,
+                TextFileCodec.Encode(Editor.Text, _currentFileEncoding, _currentFileLineEnding));
             _currentFile = file;
             AddToRecentFiles(file);
             _isDirty = false;
@@ -1856,6 +1863,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 }
                 var (text, encoding) = TextFileCodec.Decode(bytes);
                 _currentFileEncoding = encoding;
+                _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
                 _currentFile = file;
                 AddToRecentFiles(file);
                 SetEditorText(text);
