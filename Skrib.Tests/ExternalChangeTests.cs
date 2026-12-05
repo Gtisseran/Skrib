@@ -92,38 +92,30 @@ public class ExternalChangeTests : IDisposable
     }
 
     /// <summary>
-    /// The realtime subscription reports a write from another program, and stops reporting
-    /// once the document is replaced.
+    /// What the periodic check does on each tick: the reference timestamp of the version the
+    /// editor holds is compared with the disk, and a later version is reported.
     /// </summary>
     [Fact]
-    public void FileWatcher_ReportsAnExternalWriteAndStopsOnStop()
+    public void PeriodicCheck_ReportsOnlyAVersionWrittenAfterTheReference()
     {
         SafeFileWriter.Write(FilePath, Encoding.UTF8.GetBytes("first"));
-        using var watcher = new FileWatcher();
-        watcher.Watch(FilePath);
-        Assert.True(watcher.IsWatching);
+        var reference = File.GetLastWriteTimeUtc(FilePath);
 
+        // Tick right after the document was opened or saved: nothing changed.
+        Assert.False(ExternalChange.IsNewerThanKnown(FilePath, reference));
+
+        // Another program rewrites the file between two ticks.
         File.WriteAllText(FilePath, "edited elsewhere");
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (watcher.LastExternalChange is null && DateTime.UtcNow < deadline)
-        {
-            Thread.Sleep(50);
-        }
-        Assert.NotNull(watcher.LastExternalChange);
+        File.SetLastWriteTimeUtc(FilePath, reference.AddSeconds(5));
+        Assert.True(ExternalChange.IsNewerThanKnown(FilePath, reference));
+        Assert.Equal(ExternalChange.Decision.OfferReload,
+            ExternalChange.Decide(FilePath, ExternalChange.IsNewerThanKnown(FilePath, reference), false));
 
-        watcher.Stop();
-        Assert.False(watcher.IsWatching);
-        Assert.Null(watcher.LastExternalChange);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void FileWatcher_StaysInactiveWithoutAPath(string? path)
-    {
-        // An untitled document, or a path the system cannot watch: the feature is just off.
-        using var watcher = new FileWatcher();
-        watcher.Watch(path);
-        Assert.False(watcher.IsWatching);
+        // "Keep my version" moves the reference to the dismissed version: no more prompts for it,
+        // but a later rewrite is reported again.
+        var dismissed = File.GetLastWriteTimeUtc(FilePath);
+        Assert.False(ExternalChange.IsNewerThanKnown(FilePath, dismissed));
+        File.SetLastWriteTimeUtc(FilePath, dismissed.AddSeconds(5));
+        Assert.True(ExternalChange.IsNewerThanKnown(FilePath, dismissed));
     }
 }

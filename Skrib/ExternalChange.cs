@@ -7,6 +7,7 @@ namespace Skrib;
 /// Decides what an outside edit to the open document means for the editor. A file changed by
 /// another program is work the document does not hold; reloading it without asking would
 /// throw away the editor's copy, and skipping it would let the next save overwrite that work.
+/// The window compares the file's timestamp on a timer and asks this class what to do.
 /// Deliberately free of any WinUI dependency so the rule stays verifiable headlessly (same
 /// contract as BackupFile / TextFileCodec).
 /// </summary>

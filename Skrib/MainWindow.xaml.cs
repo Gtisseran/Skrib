@@ -65,12 +65,13 @@ namespace Skrib
         // Qualified: Windows.System (imported above) exposes a DispatcherQueueTimer of its own.
         private Microsoft.UI.Dispatching.DispatcherQueueTimer? _draftTimer;
         private const int DraftIntervalSeconds = 5;
-        // Realtime subscription to the open file: reports a rewrite by another program.
-        private readonly FileWatcher _fileWatcher = new();
+        // Timestamp of the version of the open file the editor holds, and the timer that
+        // compares it with the disk to notice a rewrite by another program.
+        private DateTime? _knownWriteTimeUtc;
         private Microsoft.UI.Dispatching.DispatcherQueueTimer? _externalChangeTimer;
         // Kill switch for the reload feature: "Keep my version" stops the bar from returning
-        // on every tick until the user saves or opens something else.
-        private bool _externalChangeDismissed;
+        // while the file keeps the timestamp it was dismissed for.
+        private DateTime? _externalChangeDismissedAt;
         private const int ExternalChangeCheckSeconds = 2;
         // Rejects files too large to edit smoothly in a plain TextBox (the re-wrap
         // and the caret scan are O(document)); 10 MB covers any realistic text note.
@@ -2103,9 +2104,9 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
 
         #region External changes
 
-        // The watcher only records "the file was touched": this timer does the deciding on the
-        // UI thread every couple of seconds, so a burst of writes from a sync client prompts
-        // once instead of once per write.
+        // The file is polled instead of watched: one timestamp comparison every couple of
+        // seconds is enough for a note, and it needs no handle on the folder, no buffer to
+        // overflow and no cleanup when the document moves.
         private void StartExternalChangeTimer()
         {
             _externalChangeTimer = DispatcherQueue.CreateTimer();
@@ -2114,24 +2115,42 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             _externalChangeTimer.Start();
         }
 
-        // Subscribes to the file just opened (a saved document has no path to watch).
+        // Takes the open file as the version the editor holds: its timestamp becomes the
+        // reference the periodic check compares against.
         private void WatchCurrentFile()
         {
-            _externalChangeDismissed = false;
             ExternalChangeBar.Visibility = Visibility.Collapsed;
-            _fileWatcher.Watch(_currentFile?.Path);
+            _externalChangeDismissedAt = null;
+            _knownWriteTimeUtc = ReadWriteTimeUtc(_currentFile?.Path);
+        }
+
+        private static DateTime? ReadWriteTimeUtc(string? path)
+        {
+            try
+            {
+                return string.IsNullOrWhiteSpace(path) || !File.Exists(path)
+                    ? null
+                    : File.GetLastWriteTimeUtc(path);
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error reading the file timestamp: {ex.Message}");
+                return null;
+            }
         }
 
         private void CheckExternalChange()
         {
             try
             {
-                if (_externalChangeDismissed || _fileWatcher.LastExternalChange is null) return;
                 string? path = _currentFile?.Path;
+                if (string.IsNullOrEmpty(path) || !ExternalChange.IsNewerThanKnown(path, _knownWriteTimeUtc)) return;
+                // A file at this timestamp was already dismissed: the user chose their version.
+                DateTime? current = ReadWriteTimeUtc(path);
+                if (current is not null && current == _externalChangeDismissedAt) return;
+
                 var decision = ExternalChange.Decide(path, true, _isDirty);
                 if (decision == ExternalChange.Decision.Ignore) return;
-                // Show once per change: the next tick must not re-open the bar the user closed.
-                _externalChangeDismissed = true;
                 ShowExternalChange(decision);
             }
             catch (Exception ex)
@@ -2172,7 +2191,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 SetEditorText(text);
                 UpdateFormatText();
                 // The version just read is the one now on screen: changes from here on are new.
-                _fileWatcher.ClearPendingChange();
+                _knownWriteTimeUtc = ReadWriteTimeUtc(path);
             }
             catch (Exception ex)
             {
@@ -2185,7 +2204,10 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         private void ExternalDismiss_Click(object sender, RoutedEventArgs e)
         {
             ExternalChangeBar.Visibility = Visibility.Collapsed;
-            _externalChangeDismissed = true;
+            // Remembered per version: a later rewrite of the file is a new change to report.
+            _externalChangeDismissedAt = ReadWriteTimeUtc(_currentFile?.Path);
+            // The editor wins from now on, so the next save is not reported back as external.
+            _knownWriteTimeUtc = _externalChangeDismissedAt;
         }
 
         #endregion
