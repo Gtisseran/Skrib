@@ -1,4 +1,5 @@
 ﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -1128,6 +1129,13 @@ namespace Skrib
 
             ToolTipService.SetToolTip(SettingsButton, S("settings.title"));
             ToolTipService.SetToolTip(BackButton, S("settings.back"));
+            // Icon-only buttons: a screen reader announces the name, not the tooltip.
+            AutomationProperties.SetName(PreviewToggleButton, S("menu.preview"));
+            AutomationProperties.SetName(SettingsButton, S("settings.title"));
+            AutomationProperties.SetName(SearchNextButton, S("search.next"));
+            AutomationProperties.SetName(SearchPreviousButton, S("search.previous"));
+            AutomationProperties.SetName(SearchCloseButton, S("search.close"));
+            AutomationProperties.SetName(BackButton, S("settings.back"));
             SettingsTitleText.Text = S("settings.title");
 
             SectionAppearanceTitle.Text = S("settings.section.appearance");
@@ -1155,6 +1163,9 @@ namespace Skrib
             SpellCheckDesc.Text = S("settings.spellCheck.desc");
             EditorBgTitle.Text = S("settings.editorBg.title");
             EditorBgDesc.Text = S("settings.editorBg.desc");
+            AutomationProperties.SetName(WordWrapToggle, S("settings.wordWrap.title"));
+            AutomationProperties.SetName(SpellCheckToggle, S("settings.spellCheck.title"));
+            AutomationProperties.SetName(EditorBgToggle, S("settings.editorBg.title"));
 
             // The editor welcome message is only visible while the document is empty.
             Editor.PlaceholderText = S("editor.placeholder");
