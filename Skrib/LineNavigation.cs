@@ -11,6 +11,25 @@ namespace Skrib;
 public static class LineNavigation
 {
     /// <summary>
+    /// Offsets of every line start in <paramref name="text"/>, the first one being 0. A line
+    /// ends at LF, at CRLF (counted once) or at a lone CR, whichever the text uses: the editor
+    /// normalises line breaks to CR, while a file read from disk can still hold CRLF or LF.
+    /// </summary>
+    public static List<int> GetLineStarts(string? text)
+    {
+        var starts = new List<int> { 0 };
+        text ??= string.Empty;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            bool lineBreak = c == '\n'
+                || (c == '\r' && (i + 1 >= text.Length || text[i + 1] != '\n'));
+            if (lineBreak) starts.Add(i + 1);
+        }
+        return starts;
+    }
+
+    /// <summary>
     /// Caret offset at the start of <paramref name="lineNumber"/> (1-based). A line outside
     /// the document, or an empty start list, gives -1 instead of a guess: the caller keeps
     /// the caret where it is. <paramref name="lineStarts"/> must hold the offset of every

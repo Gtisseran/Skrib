@@ -1630,13 +1630,9 @@ namespace Skrib
             if (!_lineStartsValid)
             {
                 _lineStarts.Clear();
-                _lineStarts.Add(0);
-                for (int i = 0; i < text.Length; i++)
-                {
-                    if (text[i] == '\n') _lineStarts.Add(i + 1);
-                }
-                // The last line has no line break after it: a document always ends with one.
-                if (_lineStarts.Count == 0) _lineStarts.Add(0);
+                // The TextBox normalises line breaks to CR, while a file read from disk can
+                // still hold CRLF or LF: the shared helper accepts all three.
+                _lineStarts.AddRange(LineNavigation.GetLineStarts(text));
                 _lineStartsValid = true;
             }
 
@@ -1964,6 +1960,30 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             await Task.Run(() => SafeFileWriter.Write(path, bytes));
         }
 
+        // The startup prompts run right after the window is activated, before its content is
+        // loaded: a ContentDialog needs the XamlRoot, which only exists once the content is in
+        // the visual tree. Wait for it instead of dropping the prompt.
+        private async Task<bool> WaitForXamlRootAsync()
+        {
+            if (this.Content?.XamlRoot != null) return true;
+            if (this.Content is not FrameworkElement root) return false;
+
+            var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnLoaded(object sender, RoutedEventArgs e) => loaded.TrySetResult(true);
+            root.Loaded += OnLoaded;
+            try
+            {
+                // The content can finish loading between the check above and the subscription.
+                if (root.XamlRoot != null) loaded.TrySetResult(true);
+                await loaded.Task;
+            }
+            finally
+            {
+                root.Loaded -= OnLoaded;
+            }
+            return this.Content?.XamlRoot != null;
+        }
+
         // Startup prompt, run after a launch opened a document: when that document's backup
         // was written after it, the backup holds work the document never received (the save
         // was interrupted, or the document was replaced from elsewhere). Returns untouched
@@ -1979,6 +1999,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 {
                     return;
                 }
+                if (!await WaitForXamlRootAsync()) return;
                 var culture = System.Globalization.CultureInfo.CurrentCulture;
                 var backupPath = BackupFile.GetPath(path!);
                 var dialog = new ContentDialog
@@ -2089,10 +2110,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                     if (!holdsWork || savedAlready) ClearDraft();
                     return;
                 }
-                if (this.Content?.XamlRoot == null)
-                {
-                    return;
-                }
+                if (!await WaitForXamlRootAsync()) return;
 
                 var dialog = new ContentDialog
                 {
@@ -2163,8 +2181,14 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 string? path = _currentFile?.Path;
                 var decision = ExternalChange.DecideOnDisk(path, _knownWriteTimeUtc, _isDirty);
                 if (decision == ExternalChange.Decision.Ignore) return;
-                // No need to restore a sentence already on screen, and no flicker per tick.
-                if (ExternalChangeBar.Visibility == Visibility.Visible) return;
+                // The bar already reports a change: update it when the change becomes a
+                // different one (a rewrite followed by a deletion, for example) instead of
+                // leaving the old sentence and buttons on screen.
+                if (ExternalChangeBar.Visibility == Visibility.Visible)
+                {
+                    if (decision != _externalChangeDecision) ShowExternalChange(decision);
+                    return;
+                }
                 // A missing or unreadable file has no timestamp: the dismissal is remembered as
                 // "nothing on disk", and any file that appears again is a new change.
                 if (_externalChangeDismissed

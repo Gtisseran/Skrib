@@ -83,19 +83,48 @@ public class LineNavigationTests
     }
 
     /// <summary>
-    /// The line starts are built by the caret info, which splits on LF (the TextBox
-    /// normalises CRLF to CR on load): the mapping must match that list exactly.
+    /// The editor normalises line breaks to CR, while a file read from disk can hold CRLF or
+    /// LF: all three must produce the same line starts.
+    /// </summary>
+    [Theory]
+    [InlineData("a\nb\nc")]
+    [InlineData("a\rb\rc")]
+    public void GetLineStarts_AcceptsLfAndCr(string text)
+    {
+        Assert.Equal(new[] { 0, 2, 4 }, LineNavigation.GetLineStarts(text));
+    }
+
+    [Fact]
+    public void GetLineStarts_CountsCrLfOnce()
+    {
+        Assert.Equal(new[] { 0, 3, 6 }, LineNavigation.GetLineStarts("a\r\nb\r\nc"));
+    }
+
+    [Fact]
+    public void GetLineStarts_HandlesAMixedDocument()
+    {
+        // "a\nb\r\nc\rd": LF, CRLF and a lone CR in one text.
+        Assert.Equal(new[] { 0, 2, 5, 7 }, LineNavigation.GetLineStarts("a\nb\r\nc\rd"));
+    }
+
+    [Fact]
+    public void GetLineStarts_KeepsTheEmptyLineAfterATrailingBreak()
+    {
+        Assert.Equal(new[] { 0, 2 }, LineNavigation.GetLineStarts("a\r"));
+        Assert.Equal(new[] { 0 }, LineNavigation.GetLineStarts(string.Empty));
+        Assert.Equal(new[] { 0 }, LineNavigation.GetLineStarts(null));
+    }
+
+    /// <summary>
+    /// The line starts are built by the caret info from the text the TextBox holds (CR line
+    /// breaks): the mapping must match that list exactly.
     /// </summary>
     [Fact]
     public void GetLineStart_AgreesWithTheLineStartsBuiltFromAText()
     {
-        const string text = "hé\r\nligne 2\r\n\r\ndernière";
+        const string text = "hé\rligne 2\r\rdernière";
 
-        var starts = new List<int> { 0 };
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '\n') starts.Add(i + 1);
-        }
+        var starts = LineNavigation.GetLineStarts(text);
 
         Assert.Equal(2, LineNavigation.GetLineNumber(starts, starts[1]));
         Assert.Equal(starts[3], LineNavigation.GetLineStart(starts, 4));
