@@ -135,6 +135,7 @@ public static class UiStrings
         new("dialog.backupNewer.keep", "Keep this version", "Garder cette version", "Conservar esta versión"),
         new("saveAs.txtType", "Text Document", "Document texte (.txt)", "Documento de texto (.txt)"),
         new("saveAs.mdType", "Markdown", "Markdown (.md)", "Markdown (.md)"),
+        new("saveAs.otherTextType", "Other text files", "Autres fichiers texte", "Otros archivos de texto"),
     };
 
     private static readonly Dictionary<string, Entry> ById = All.ToDictionary(entry => entry.Id);

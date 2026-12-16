@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Xml.Linq;
 using Skrib;
 
 namespace Skrib.Tests;
@@ -80,9 +82,49 @@ public class CommandLineHelperTests
     {
         Assert.True(CommandLineHelper.IsSupportedPath(@"C:\a\note.txt"));
         Assert.True(CommandLineHelper.IsSupportedPath(@"C:\a\readme.MD"));
+        Assert.True(CommandLineHelper.IsSupportedPath(@"C:\a\notes.markdown"));
+        Assert.True(CommandLineHelper.IsSupportedPath(@"C:\a\data.json"));
+        Assert.True(CommandLineHelper.IsSupportedPath(@"C:\a\app.log"));
         Assert.False(CommandLineHelper.IsSupportedPath(@"C:\a\photo.png"));
         Assert.False(CommandLineHelper.IsSupportedPath("notes"));
         Assert.False(CommandLineHelper.IsSupportedPath(null));
         Assert.False(CommandLineHelper.IsSupportedPath(string.Empty));
+    }
+
+    [Fact]
+    public void IsMarkdownPath_MatchesMarkdownExtensionsOnly()
+    {
+        Assert.True(CommandLineHelper.IsMarkdownPath(@"C:\a\readme.md"));
+        Assert.True(CommandLineHelper.IsMarkdownPath(@"C:\a\readme.MARKDOWN"));
+        Assert.True(CommandLineHelper.IsMarkdownPath(@"C:\a\readme.mdown"));
+        Assert.False(CommandLineHelper.IsMarkdownPath(@"C:\a\note.txt"));
+        Assert.False(CommandLineHelper.IsMarkdownPath(@"C:\a\data.json"));
+        Assert.False(CommandLineHelper.IsMarkdownPath(null));
+    }
+
+    [Fact]
+    public void ManifestFileTypes_MatchSupportedExtensions()
+    {
+        string repoRoot = typeof(CommandLineHelperTests).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "RepoRoot")?.Value
+            ?? Directory.GetCurrentDirectory();
+        string manifestPath = Path.Combine(repoRoot, "Skrib", "Package.appxmanifest");
+        Assert.True(File.Exists(manifestPath), $"Manifeste introuvable : {manifestPath}");
+
+        XNamespace uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
+        var manifestTypes = XDocument.Load(manifestPath)
+            .Descendants(uap + "FileType")
+            .Select(e => e.Value.Trim().ToLowerInvariant())
+            .ToList();
+        var supported = CommandLineHelper.SupportedExtensions
+            .Select(e => e.ToLowerInvariant())
+            .ToList();
+
+        var missingInManifest = supported.Except(manifestTypes).ToList();
+        var extraInManifest = manifestTypes.Except(supported).ToList();
+        Assert.True(missingInManifest.Count == 0, "Extensions absentes du manifeste : " + string.Join(", ", missingInManifest));
+        Assert.True(extraInManifest.Count == 0, "Extensions du manifeste absentes de SupportedExtensions : " + string.Join(", ", extraInManifest));
+        Assert.Equal(manifestTypes.Count, manifestTypes.Distinct().Count());
     }
 }

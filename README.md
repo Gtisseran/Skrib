@@ -4,7 +4,7 @@ Skrib is a lightweight Windows text editor built with WinUI 3.
 
 It is designed for quick note-taking and simple editing on Windows 10 and Windows 11. The app includes:
 
-- plain-text editing, with support for `.txt` and `.md` files
+- plain-text editing, with support for `.txt`, `.md`, `.json`, `.csv`, `.log`, `.xml`, `.yaml`, `.ini`, source code formats and more
 - a rendered Markdown preview
 - find and replace with a match counter
 - a recent files menu
@@ -62,7 +62,7 @@ To debug with the UI, Hot Reload, and the designer, open `Skrib/Skrib.csproj` in
 ## Project layout
 
 - `Skrib/MainWindow.xaml(.cs)` - editor, menus, settings page and status bar
-- `Skrib/App.xaml(.cs)` - startup, single-instance handling and `.txt`/`.md` file activation
+- `Skrib/App.xaml(.cs)` - startup, single-instance handling and file activation
 - `Skrib/ResizeHelper.cs` and the other helper classes - resize smoothing, search, recent files, Markdown rendering and translations
 - `Skrib/Package.appxmanifest` - identity, file associations and Store metadata
 - `Skrib/Assets` - icons, tiles and flags bundled with the package
