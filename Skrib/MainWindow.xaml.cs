@@ -2788,7 +2788,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         private void UpdateMarkdownViewState()
         {
             bool isMd = IsMarkdownFile();
-            if (MenuPreview != null) MenuPreview.IsEnabled = isMd;
+                            if (MenuPreview != null) MenuPreview.IsEnabled = isMd;
+                UpdatePreviewMenuIcon(_showMarkdownPreview);
             if (PreviewToggleButton != null)
                 PreviewToggleButton.Visibility = isMd ? Visibility.Visible : Visibility.Collapsed;
             if (!isMd && _showMarkdownPreview)
@@ -2797,9 +2798,16 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             else
             {
-                if (MenuPreview != null) MenuPreview.IsChecked = _showMarkdownPreview;
                 if (PreviewToggleButton != null) PreviewToggleButton.IsChecked = _showMarkdownPreview;
             }
+        }
+
+        // The View menu item is a plain item (see MainWindow.xaml): its icon shows the
+        // state, a check glyph while the preview is on and the eye otherwise.
+        private void UpdatePreviewMenuIcon(bool active)
+        {
+            if (MenuPreviewIcon != null)
+                MenuPreviewIcon.Glyph = active ? "\uE73E" : "\uE890";
         }
 
         private void SetMarkdownPreview(bool show)
@@ -2811,8 +2819,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 if (show) RenderMarkdownPreview();
                 Editor.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
                 MarkdownPreviewHost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                if (MenuPreview != null) MenuPreview.IsChecked = show;
                 if (PreviewToggleButton != null) PreviewToggleButton.IsChecked = show;
+                UpdatePreviewMenuIcon(show);
                 // The edit menu targets the hidden editor, so disable it while previewing.
                 if (MenuEdit != null) MenuEdit.IsEnabled = !show;
                 // Go to line moves the caret in the editor, which is hidden while previewing,
@@ -2874,7 +2882,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
 
         private void MenuPreview_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is ToggleMenuFlyoutItem item) SetMarkdownPreview(item.IsChecked);
+            SetMarkdownPreview(!_showMarkdownPreview);
         }
 
         private void PreviewToggleButton_Click(object sender, RoutedEventArgs e)

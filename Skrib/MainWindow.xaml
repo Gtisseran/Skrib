@@ -241,14 +241,17 @@
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
-                        <ToggleMenuFlyoutItem x:Name="MenuPreview" Text="Aperçu Markdown" Click="MenuPreview_Click">
-                            <ToggleMenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE890;" />
-                            </ToggleMenuFlyoutItem.Icon>
+                        <!-- A plain item, not a ToggleMenuFlyoutItem: the toggle's check glyph
+                             makes the menu reserve a check gutter and indent every icon. The
+                             checked state is shown by a check glyph in the icon slot instead. -->
+                        <MenuFlyoutItem x:Name="MenuPreview" Text="Aperçu Markdown" Click="MenuPreview_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon x:Name="MenuPreviewIcon" Glyph="&#xE890;" />
+                            </MenuFlyoutItem.Icon>
                             <MenuFlyoutItem.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="V" Modifiers="Control,Shift" />
                             </MenuFlyoutItem.KeyboardAccelerators>
-                        </ToggleMenuFlyoutItem>
+                        </MenuFlyoutItem>
                     </MenuBarItem>
                 </MenuBar>
 
