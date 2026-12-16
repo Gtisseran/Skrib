@@ -2811,11 +2811,15 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         }
 
         // The View menu item is a plain item (see MainWindow.xaml): its icon shows the
-        // state, a check glyph while the preview is on and the eye otherwise.
+        // state, a check glyph while the preview is on and the eye otherwise. A plain item
+        // has no toggle state for screen readers, so the state is also part of its name.
         private void UpdatePreviewMenuIcon(bool active)
         {
             if (MenuPreviewIcon != null)
                 MenuPreviewIcon.Glyph = active ? "\uE73E" : "\uE890";
+            if (MenuPreview != null)
+                AutomationProperties.SetName(MenuPreview,
+                    S("menu.preview") + ", " + (active ? S("common.on") : S("common.off")));
         }
 
         private void SetMarkdownPreview(bool show)
