@@ -47,10 +47,6 @@ namespace Skrib
         private double? _settingsComboWidth;
         private double? _titleMaxWidth;
         private ScrollViewer? _editorScrollViewer;
-        private double _smoothVerticalTarget;
-        private double _smoothHorizontalTarget;
-        private bool _smoothVerticalAnimating;
-        private bool _smoothHorizontalAnimating;
         private bool _closeConfirmed;
         private bool _closeDialogOpen;
         // Encoding of the currently open file, detected at open time and reused at
@@ -199,11 +195,6 @@ namespace Skrib
             var sv = FindDescendant<ScrollViewer>(Editor);
             if (sv is null) return;
 
-            if (_editorScrollViewer != null)
-            {
-                _editorScrollViewer.ViewChanged -= EditorScrollViewer_ViewChanged;
-            }
-
             if (_editorWheelHandler is null)
             {
                 _editorWheelHandler = new PointerEventHandler(Editor_PointerWheelChanged);
@@ -212,7 +203,6 @@ namespace Skrib
             Editor.AddHandler(UIElement.PointerWheelChangedEvent, _editorWheelHandler, true);
 
             _editorScrollViewer = sv;
-            sv.ViewChanged += EditorScrollViewer_ViewChanged;
             UseArrowCursorOverScrollBars(Editor);
             // A resumed document asked for its scroll before this layout existed.
             ApplyPendingScroll();
@@ -243,33 +233,25 @@ namespace Skrib
             if (sv is null) return;
             double delta = props.MouseWheelDelta * EditorWheelScale;
 
+            // The TextBox's inner ScrollViewer has already applied its own wheel
+            // step when this handler runs (handledEventsToo). Base the animated
+            // target on the current offset every time: keeping an accumulated
+            // target instead made it trail that native step during a fast burst,
+            // and the next ChangeView pulled the view back (scroll rollback).
             if (IsShiftDown())
             {
                 // Shift+wheel: horizontal, forward scrolls left (Windows convention).
                 if (sv.ScrollableWidth <= 0) return;
-                if (!_smoothHorizontalAnimating) _smoothHorizontalTarget = sv.HorizontalOffset;
-                _smoothHorizontalTarget = Math.Clamp(_smoothHorizontalTarget - delta, 0, sv.ScrollableWidth);
-                _smoothHorizontalAnimating = true;
-                sv.ChangeView(_smoothHorizontalTarget, null, null, false);
+                double target = Math.Clamp(sv.HorizontalOffset - delta, 0, sv.ScrollableWidth);
+                sv.ChangeView(target, null, null, false);
             }
             else
             {
                 if (sv.ScrollableHeight <= 0) return;
-                if (!_smoothVerticalAnimating) _smoothVerticalTarget = sv.VerticalOffset;
-                _smoothVerticalTarget = Math.Clamp(_smoothVerticalTarget - delta, 0, sv.ScrollableHeight);
-                _smoothVerticalAnimating = true;
-                sv.ChangeView(null, _smoothVerticalTarget, null, false);
+                double target = Math.Clamp(sv.VerticalOffset - delta, 0, sv.ScrollableHeight);
+                sv.ChangeView(null, target, null, false);
             }
             e.Handled = true;
-        }
-
-        private void EditorScrollViewer_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
-        {
-            // Reset the accumulated targets once each animation settles, so the
-            // next wheel burst starts from the actual on-screen offset.
-            if (e.IsIntermediate) return;
-            _smoothVerticalAnimating = false;
-            _smoothHorizontalAnimating = false;
         }
 
         private static T? FindDescendant<T>(DependencyObject parent) where T : DependencyObject
@@ -1812,8 +1794,10 @@ namespace Skrib
                 try { InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this)); }
 catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message}"); }
                 picker.FileTypeFilter.Clear();
-                picker.FileTypeFilter.Add(".txt");
-                picker.FileTypeFilter.Add(".md");
+                foreach (var extension in CommandLineHelper.SupportedExtensions)
+                {
+                    picker.FileTypeFilter.Add(extension);
+                }
 
                 var file = await picker.PickSingleFileAsync();
                 // The save prompt and the size guard live in the shared open path:
@@ -1924,22 +1908,47 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
             // Keep the current file's extension as the default choice: a .md document
             // saved with the plain defaults would silently become name.txt.
+            string currentExtension = _currentFile != null ? Path.GetExtension(_currentFile.Name).ToLowerInvariant() : string.Empty;
             bool isMd = _currentFile != null && IsMarkdownFile();
-            picker.DefaultFileExtension = isMd ? ".md" : ".txt";
+            string defaultExtension = CommandLineHelper.IsSupportedExtension(currentExtension)
+                ? currentExtension
+                : ".txt";
+            picker.DefaultFileExtension = defaultExtension;
             var untitled = S("doc.untitled");
             var txtLabel = S("saveAs.txtType");
             var mdLabel = S("saveAs.mdType");
             picker.SuggestedFileName = _currentFile != null ? Path.GetFileNameWithoutExtension(_currentFile.Name) : untitled;
             picker.FileTypeChoices.Clear();
+            // Every supported extension must live in exactly one choice.
+            bool defaultIsGrouped = defaultExtension == ".txt" || CommandLineHelper.IsMarkdownExtension(defaultExtension);
+            if (!defaultIsGrouped)
+            {
+                // The current file's own type comes first so the picker keeps it.
+                picker.FileTypeChoices.Add(ExtensionLabel(defaultExtension), new List<string> { defaultExtension });
+            }
+            var txtChoice = new List<string> { ".txt" };
+            var mdChoice = new List<string>(CommandLineHelper.MarkdownExtensions);
             if (isMd)
             {
-                picker.FileTypeChoices.Add(mdLabel, new List<string> { ".md" });
-                picker.FileTypeChoices.Add(txtLabel, new List<string> { ".txt" });
+                picker.FileTypeChoices.Add(mdLabel, mdChoice);
+                picker.FileTypeChoices.Add(txtLabel, txtChoice);
             }
             else
             {
-                picker.FileTypeChoices.Add(txtLabel, new List<string> { ".txt" });
-                picker.FileTypeChoices.Add(mdLabel, new List<string> { ".md" });
+                picker.FileTypeChoices.Add(txtLabel, txtChoice);
+                picker.FileTypeChoices.Add(mdLabel, mdChoice);
+            }
+            // Every other supported text format, grouped in one choice.
+            var otherExtensions = new List<string>();
+            foreach (var extension in CommandLineHelper.SupportedExtensions)
+            {
+                if (extension == ".txt" || CommandLineHelper.IsMarkdownExtension(extension)) continue;
+                if (string.Equals(extension, defaultExtension, StringComparison.OrdinalIgnoreCase)) continue;
+                otherExtensions.Add(extension);
+            }
+            if (otherExtensions.Count > 0)
+            {
+                picker.FileTypeChoices.Add(S("saveAs.otherTextType"), otherExtensions);
             }
             var file = await picker.PickSaveFileAsync();
             if (file == null) return false;
@@ -2773,9 +2782,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             try
             {
                 if (_currentFile == null) return false;
-                if (!string.IsNullOrEmpty(_currentFile.FileType))
-                    return string.Equals(_currentFile.FileType, ".md", StringComparison.OrdinalIgnoreCase);
-                return _currentFile.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
+                if (CommandLineHelper.IsMarkdownPath(_currentFile.Path)) return true;
+                return CommandLineHelper.IsMarkdownPath(_currentFile.Name);
             }
             catch (Exception ex)
             {
@@ -3011,10 +3019,16 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
         }
 
-        // Only the text documents the editor can safely open: .txt and .md.
+        // Only the text documents the editor can safely open (plain-text formats).
         private static bool IsSupportedTextFile(StorageFile file)
         {
             return CommandLineHelper.IsSupportedPath(file.Name);
+        }
+
+        private static string ExtensionLabel(string extension)
+        {
+            string name = extension.TrimStart('.').ToUpperInvariant();
+            return $"{name} ({extension})";
         }
 
         #endregion
