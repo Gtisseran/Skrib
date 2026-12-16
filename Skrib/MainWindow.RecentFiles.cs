@@ -120,7 +120,12 @@ namespace Skrib
             MenuRecent.Items.Clear();
             foreach (var entry in entries)
             {
-                var item = new MenuFlyoutItem { Text = Path.GetFileName(entry.Path), Tag = entry.Token };
+                var item = new MenuFlyoutItem
+                {
+                    Text = Path.GetFileName(entry.Path),
+                    Icon = new FontIcon { Glyph = "\uE7C3" },
+                    Tag = entry.Token
+                };
                 ToolTipService.SetToolTip(item, entry.Path);
                 item.Click += RecentFile_Click;
                 MenuRecent.Items.Add(item);
@@ -128,7 +133,11 @@ namespace Skrib
             if (entries.Count > 0)
             {
                 MenuRecent.Items.Add(new MenuFlyoutSeparator());
-                var clear = new MenuFlyoutItem { Text = S("recent.clear") };
+                var clear = new MenuFlyoutItem
+                {
+                    Text = S("recent.clear"),
+                    Icon = new FontIcon { Glyph = "\uE74D" }
+                };
                 clear.Click += ClearRecentFiles_Click;
                 MenuRecent.Items.Add(clear);
             }

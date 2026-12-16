@@ -191,6 +191,9 @@
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem x:Name="MenuReplace" Text="Remplacer" Click="MenuReplace_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8AB;" />
+                            </MenuFlyoutItem.Icon>
                             <MenuFlyoutItem.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="H" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
@@ -214,22 +217,34 @@
                     </MenuBarItem>
                     <MenuBarItem x:Name="MenuView" Title="Affichage">
                         <MenuFlyoutItem x:Name="MenuZoomIn" Text="Zoom avant" Click="ZoomIn_Click">
+                            <MenuFlyoutItem.Icon>
+                                <SymbolIcon Symbol="ZoomIn" />
+                            </MenuFlyoutItem.Icon>
                             <MenuFlyoutItem.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="Add" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem x:Name="MenuZoomOut" Text="Zoom arrière" Click="ZoomOut_Click">
+                            <MenuFlyoutItem.Icon>
+                                <SymbolIcon Symbol="ZoomOut" />
+                            </MenuFlyoutItem.Icon>
                             <MenuFlyoutItem.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="Subtract" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem x:Name="MenuZoomReset" Text="Taille par défaut" Click="ZoomReset_Click">
+                            <MenuFlyoutItem.Icon>
+                                <SymbolIcon Symbol="Zoom" />
+                            </MenuFlyoutItem.Icon>
                             <MenuFlyoutItem.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="Number0" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <ToggleMenuFlyoutItem x:Name="MenuPreview" Text="Aperçu Markdown" Click="MenuPreview_Click">
+                            <ToggleMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE890;" />
+                            </ToggleMenuFlyoutItem.Icon>
                             <MenuFlyoutItem.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="V" Modifiers="Control,Shift" />
                             </MenuFlyoutItem.KeyboardAccelerators>
@@ -578,10 +593,16 @@
                                               HorizontalAlignment="Right"
                                               VerticalAlignment="Center">
                                         <ComboBoxItem Tag="Mica">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE81E;" FontSize="16" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="BackdropMicaComboText" Text="Mica" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
                                         </ComboBoxItem>
                                         <ComboBoxItem Tag="Acrylic">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE8B9;" FontSize="16" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="BackdropAcrylicComboText" Text="Acrylique" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
                                         </ComboBoxItem>
                                     </ComboBox>
                                 </Grid>
@@ -623,16 +644,28 @@
                                               HorizontalAlignment="Right"
                                               VerticalAlignment="Center">
                                         <ComboBoxItem Tag="fr">
-                                            <TextBlock x:Name="LangFrComboText" Text="Français (FR)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangFrComboText" Text="Français (FR)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
                                         </ComboBoxItem>
                                         <ComboBoxItem Tag="es">
-                                            <TextBlock x:Name="LangEsComboText" Text="Español (ES)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangEsComboText" Text="Español (ES)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
                                         </ComboBoxItem>
                                         <ComboBoxItem Tag="en">
-                                            <TextBlock x:Name="LangEnComboText" Text="English (EN)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangEnComboText" Text="English (EN)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
                                         </ComboBoxItem>
                                         <ComboBoxItem Tag="System">
-                                            <TextBlock x:Name="LangSystemComboText" Text="Système" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE770;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangSystemComboText" Text="Système" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
                                         </ComboBoxItem>
                                     </ComboBox>
                                 </Grid>
