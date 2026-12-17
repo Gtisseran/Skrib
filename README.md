@@ -1,8 +1,20 @@
-﻿# Skrib
+﻿<div align="center">
 
-Skrib is a lightweight Windows text editor built with WinUI 3, designed for quick note-taking and simple editing on Windows 10 and Windows 11.
+<img src="Skrib/Assets/LargeTile.scale-400.png" alt="Skrib logo" width="128" />
 
-## Features
+# Skrib
+
+A lightweight Windows text editor for quick notes and simple editing.
+
+Built with WinUI 3 for Windows 10 and Windows 11.
+
+[Get it on the Microsoft Store](https://apps.microsoft.com/detail/9p9tb8st018k)
+
+</div>
+
+---
+
+## ✨ Features
 
 - Plain-text editing for `.txt`, `.md`, `.json`, `.csv`, `.log`, `.xml`, `.yaml`, `.ini`, source code and more
 - Rendered Markdown preview
@@ -15,24 +27,26 @@ Skrib is a lightweight Windows text editor built with WinUI 3, designed for quic
 - Interface languages: French, English, Spanish
 - Microsoft Store rating link
 
-## Installation
+## 📦 Installation
 
-Skrib is available exclusively from the [Microsoft Store](https://apps.microsoft.com/detail/9p9tb8st018k). Updates are distributed automatically through the Store. GitHub releases do not provide installers.
+Skrib is available exclusively from the [Microsoft Store](https://apps.microsoft.com/detail/9p9tb8st018k). Updates are delivered automatically through the Store.
 
-## Requirements
+> GitHub releases do not provide installers.
+
+## 🛠️ Requirements
 
 To build and run Skrib from source:
 
 - Windows 10 version 1809 (build 17763) or later, or Windows 11
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [Visual Studio 2022](https://visualstudio.microsoft.com/) 17.8 or later with the **.NET Desktop Development** workload (recommended), or any editor with the .NET SDK for command-line builds
+- [Visual Studio 2022](https://visualstudio.microsoft.com/) 17.8 or later with the **.NET Desktop Development** workload (recommended), or any editor with the .NET SDK
 - [Git](https://git-scm.com/downloads)
 - Windows **Developer Mode** enabled (Settings > System > For developers), required to deploy the MSIX package for debugging
 - Windows App SDK 1.8 (restored automatically from NuGet)
 
-Target framework: `net8.0-windows10.0.19041.0`.
+Target framework: `net8.0-windows10.0.19041.0`
 
-## Getting Started
+## 🚀 Getting Started
 
 Clone the repository:
 
@@ -63,27 +77,29 @@ dotnet test Skrib.Tests/Skrib.Tests.csproj
 
 To debug with the UI, Hot Reload and the designer, open `Skrib/Skrib.csproj` in Visual Studio 2022 and press `F5`.
 
-## Project Layout
+## 🗂️ Project Layout
 
-- `Skrib/MainWindow.xaml(.cs)`: editor, menus, settings page and status bar
-- `Skrib/App.xaml(.cs)`: startup, single-instance handling and file activation
-- `Skrib/ResizeHelper.cs` and other helpers: resize smoothing, search, recent files, Markdown rendering, translations
-- `Skrib/Package.appxmanifest`: identity, file associations and Store metadata
-- `Skrib/Assets`: icons, tiles and flags bundled with the package
+| Path | Description |
+| --- | --- |
+| `Skrib/MainWindow.xaml(.cs)` | Editor, menus, settings page and status bar |
+| `Skrib/App.xaml(.cs)` | Startup, single-instance handling and file activation |
+| `Skrib/ResizeHelper.cs` and other helpers | Resize smoothing, search, recent files, Markdown rendering, translations |
+| `Skrib/Package.appxmanifest` | Identity, file associations and Store metadata |
+| `Skrib/Assets` | Icons, tiles and flags bundled with the package |
 
-## Versioning
+## 🔢 Versioning
 
 The version must be kept in sync in three places:
 
 - `Version` and `PackageVersion` in `Skrib/Skrib.csproj`
 - `Version` in `Skrib/Package.appxmanifest`
 
-Current version: `1.0.4.0`.
+Current version: **1.0.4.0**
 
-## Local Packaging and Signing
+## 🔏 Local Packaging and Signing
 
-Local test packages are signed with the development certificate `Skrib/Skrib_TemporaryKey.pfx`. This file is git-ignored and exported without a password. Its subject must match the `Publisher` in `Package.appxmanifest`.
-
-Trust the `.cer` generated next to the package (`AppPackages/*_Test/`) before installing it.
-
-Without the `.pfx`, the project still builds but the package is unsigned. Store submissions are signed by Microsoft after publication.
+- Local test packages are signed with the development certificate `Skrib/Skrib_TemporaryKey.pfx`. This file is git-ignored and exported without a password.
+- Its subject must match the `Publisher` in `Package.appxmanifest`.
+- Trust the `.cer` generated next to the package (`AppPackages/*_Test/`) before installing it.
+- Without the `.pfx`, the project still builds but the package is unsigned.
+- Store submissions are signed by Microsoft after publication.
