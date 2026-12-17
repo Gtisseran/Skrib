@@ -1,6 +1,6 @@
 ﻿<div align="center">
 
-<img src="Skrib/Assets/LargeTile.scale-400.png" alt="Skrib logo" width="128" />
+<img src="Skrib/Assets/LargeTile.scale-400.png" alt="Skrib logo" width="220" />
 
 # Skrib
 
