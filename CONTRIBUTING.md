@@ -6,7 +6,6 @@ Thank you for your interest in Skrib. Bug reports, fixes, new features and trans
 
 - For a bug, open an issue that describes what happens and what you expected.
 - For a new feature or a big change, open an issue first so we can agree on the approach before you write code.
-- Do not report a security problem in a public issue. Contact the maintainer privately.
 
 ## Development setup
 
@@ -60,5 +59,3 @@ If you want to add a new interface language, open an issue first. The tests in `
 3. Commit your change with a clear message. The history uses short messages like `fix: ...` or `feat: ...`.
 4. Push your branch and open a pull request. Describe what you changed and why.
 5. Link the issue that your pull request solves.
-
-By contributing, you agree that your contribution is released under the [MIT License](LICENSE).
