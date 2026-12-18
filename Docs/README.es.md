@@ -1,5 +1,7 @@
 <div align="center">
 
+[English](../README.md) · [Français](README.fr.md) · **Español**
+
 <img src="ico.png" alt="Logotipo de Skrib" width="220" />
 
 # Skrib
