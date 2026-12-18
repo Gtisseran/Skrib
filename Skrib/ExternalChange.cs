@@ -129,10 +129,16 @@ public static class ExternalChange
 
     /// <summary>
     /// True when a reloaded text is the same as what the editor already shows: re-reading it
-    /// would drop the undo history and the caret position for nothing.
+    /// would drop the undo history and the caret position for nothing. Line breaks are
+    /// compared as the editor holds them (one CR per break), so a file whose line-ending
+    /// convention differs from the TextBox's is still recognised as the same text.
     /// </summary>
     public static bool IsSameText(string? reloaded, string? editorText)
     {
-        return string.Equals(reloaded, editorText, StringComparison.Ordinal);
+        if (reloaded is null || editorText is null) return string.Equals(reloaded, editorText);
+        return string.Equals(
+            TextFileCodec.ApplyLineEnding(reloaded, LineEnding.Cr),
+            TextFileCodec.ApplyLineEnding(editorText, LineEnding.Cr),
+            StringComparison.Ordinal);
     }
 }

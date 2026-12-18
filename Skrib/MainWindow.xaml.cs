@@ -25,6 +25,11 @@ namespace Skrib
     {
         private StorageFile? _currentFile;
         private bool _isDirty;
+        // Text and format last loaded from disk or saved: the reference that tells whether the
+        // document really has unsaved changes, so undoing back to it clears the modified mark.
+        private string _diskText = string.Empty;
+        private TextFileEncoding _diskEncoding = TextFileEncoding.Utf8NoBom;
+        private LineEnding _diskLineEnding = LineEnding.CrLf;
         private bool _showMarkdownPreview;
         private readonly Dictionary<string, Brush?> _origEditorBgBrushes = new();
         private string _currentLang = "fr";
@@ -106,7 +111,6 @@ namespace Skrib
             ApplySavedTheme();
             ApplySavedBackdrop();
             ApplySavedLanguage();
-            UpdateRecentFilesMenu();
             ApplySavedWordWrap();
             ApplySavedSpellCheck();
             ApplySavedEditorFontSize();
@@ -1171,6 +1175,13 @@ namespace Skrib
             UpdateMarkdownViewState();
             UpdateFormatText();
             ToolTipService.SetToolTip(FormatButton, S("format.title"));
+            // The recent menu's "Clear list" item and a visible search counter are built on
+            // the fly: rebuild them so neither keeps the previous language.
+            UpdateRecentFilesMenu();
+            if (SearchBar.Visibility == Visibility.Visible)
+            {
+                UpdateSearchCount();
+            }
             // The bar's sentence and buttons are rebuilt when shown; a visible one would
             // otherwise keep the old language until the next tick.
             if (ExternalChangeBar.Visibility == Visibility.Visible)
@@ -1554,6 +1565,46 @@ namespace Skrib
             UpdateCaretInfo();
         }
 
+        // The document is modified when its text or its save format differs from what was last
+        // loaded from disk or saved: undoing an edit back to that state clears the mark.
+        private bool TextDiffersFromDisk => !string.Equals(Editor.Text, _diskText, StringComparison.Ordinal);
+
+        private bool FormatDiffersFromDisk =>
+            _currentFileEncoding != _diskEncoding || _currentFileLineEnding != _diskLineEnding;
+
+        private void RefreshDirtyState()
+        {
+            bool wasDirty = _isDirty;
+            _isDirty = TextDiffersFromDisk || FormatDiffersFromDisk;
+            // Undoing back to the saved text leaves nothing to recover: drop the draft that
+            // was written while the document was modified, or the next launch would offer it.
+            if (wasDirty && !_isDirty) ClearDraftIfOwned();
+        }
+
+        // Takes the current text and format as the on-disk version: called after a load, a save
+        // or a reload, never for a restored backup or draft (those are not on disk).
+        private void MarkClean()
+        {
+            _diskText = Editor.Text;
+            _diskEncoding = _currentFileEncoding;
+            _diskLineEnding = _currentFileLineEnding;
+            _isDirty = false;
+        }
+
+        // Takes the snapshot that was just written as the on-disk version. If the editor
+        // changed while the write was in flight, those edits are not on disk: the document
+        // stays modified and the draft keeps them.
+        private void MarkSavedSnapshot(string text, TextFileEncoding encoding, LineEnding lineEnding)
+        {
+            _diskText = text;
+            _diskEncoding = encoding;
+            _diskLineEnding = lineEnding;
+            RefreshDirtyState();
+            if (_isDirty) SaveDraft();
+            else ClearDraft();
+            UpdateTitle();
+        }
+
         // One coalesced dispatcher callback for the title / status-bar refresh. The caret
         // info scans the text from the start, and SelectionChanged fires per keystroke and
         // per drag-select movement, so batching keeps large documents responsive.
@@ -1580,8 +1631,9 @@ namespace Skrib
         private void Editor_TextChanged(object sender, TextChangedEventArgs e)
         {
             // Invalidate before the dirty check: SetEditorText suppresses the dirty flag
-            // but still replaces the text, and the line-start cache must follow.
+            // but still replaces the text, and the line-start and match caches must follow.
             _lineStartsValid = false;
+            _cachedMatches = null;
             if (_suppressDirty)
             {
                 return;
@@ -1597,7 +1649,7 @@ namespace Skrib
                 return;
             }
             _loadedText = null;
-            _isDirty = true;
+            RefreshDirtyState();
             QueueUiRefresh();
             if (SearchBar.Visibility == Visibility.Visible)
             {
@@ -1730,7 +1782,7 @@ namespace Skrib
             {
                 _currentFileEncoding = encoding;
                 // The document now saves differently from what is on disk.
-                _isDirty = true;
+                RefreshDirtyState();
                 UpdateFormatText();
                 UpdateTitle();
             }
@@ -1741,7 +1793,7 @@ namespace Skrib
             if (sender is ToggleMenuFlyoutItem item && item.Tag is LineEnding lineEnding)
             {
                 _currentFileLineEnding = lineEnding;
-                _isDirty = true;
+                RefreshDirtyState();
                 UpdateFormatText();
                 UpdateTitle();
             }
@@ -1770,16 +1822,19 @@ namespace Skrib
             try
             {
                 if (!await AskSaveIfNeededAsync()) return;
+                // Only the draft of the document being replaced is discarded: a draft kept
+                // for another file must stay available for that file.
+                ClearDraftIfOwned();
                 SetEditorText(string.Empty);
                 _currentFile = null;
                 _isDirty = false;
-                ClearDraft();
                 // An untitled document is nothing to reopen: only the draft may survive.
                 ForgetSession();
                 WatchCurrentFile();
                 // A fresh document saves in the default encoding and line endings again.
                 _currentFileEncoding = TextFileEncoding.Utf8NoBom;
                 _currentFileLineEnding = LineEnding.CrLf;
+                MarkClean();
                 UpdateFormatText();
                 UpdateTitle();
                 UpdateCaretInfo();
@@ -1840,14 +1895,25 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                     await ShowErrorAsync(S("error.restoreBackup"), S("error.noBackup"));
                     return;
                 }
+                // Read the backup before the save prompt: saving the current edits rotates
+                // the .bak file (the replaced version becomes the backup), which would drop
+                // the very version the user asked to restore.
+                byte[] backupBytes = await Task.Run(() => File.ReadAllBytes(BackupFile.GetPath(path!)));
                 // Restoring replaces what is on screen: unsaved work is saved or dropped
                 // first, exactly like opening another document.
                 if (!await AskSaveIfNeededAsync())
                 {
                     return;
                 }
+                // Saving may have fallen back to Save As (file gone or locked): the backup
+                // belongs to the original path and must not land in another document.
+                if (!string.Equals(_currentFile?.Path, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    await ShowErrorAsync(S("error.restoreBackup"), S("error.backupChanged"));
+                    return;
+                }
 
-                await RestoreFromBackupAsync(path!);
+                await RestoreFromBackupAsync(path!, backupBytes);
             }
             catch (Exception ex)
             {
@@ -1857,11 +1923,12 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
 
         // Reads the backup of <paramref name="path"/> into the editor without touching the
         // disk. Shared by the command and the startup prompt.
-        private async Task RestoreFromBackupAsync(string path)
+        private async Task RestoreFromBackupAsync(string path, byte[]? backupBytes = null)
         {
-            string backupPath = BackupFile.GetPath(path);
-            // The read runs off the UI thread for the same reason as the save.
-            byte[] bytes = await Task.Run(() => File.ReadAllBytes(backupPath));
+            // The read runs off the UI thread for the same reason as the save; bytes read
+            // before a save prompt are passed in so the rotated .bak cannot replace them.
+            byte[] bytes = backupBytes
+                ?? await Task.Run(() => File.ReadAllBytes(BackupFile.GetPath(path)));
             var (text, encoding) = TextFileCodec.Decode(bytes);
             // The backup carries its own encoding and line endings: reusing them keeps
             // the restored text byte-compatible with the version it came from.
@@ -1871,6 +1938,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             // SetEditorText clears the flag: the restored text is not on disk yet, so the
             // document is modified until the user saves it.
             _isDirty = true;
+            UpdateFormatText();
             UpdateTitle();
         }
 
@@ -1883,10 +1951,15 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             {
                 return await SaveAsAsync();
             }
+            var file = _currentFile;
+            // Capture what is written before the await: edits typed during the write are not
+            // part of the saved bytes and must stay marked as unsaved.
+            string text = Editor.Text;
+            var encoding = _currentFileEncoding;
+            var lineEnding = _currentFileLineEnding;
             try
             {
-                await WriteFileAsync(_currentFile,
-                    TextFileCodec.Encode(Editor.Text, _currentFileEncoding, _currentFileLineEnding));
+                await WriteFileAsync(file, TextFileCodec.Encode(text, encoding, lineEnding));
             }
             catch (FileNotFoundException)
             {
@@ -1898,10 +1971,14 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 // Access denied: fall back to Save As so the user can pick a new location.
                 return await SaveAsAsync();
             }
-            _isDirty = false;
-            // The text is on disk now: the draft has nothing left to recover.
-            ClearDraft();
-            UpdateTitle();
+            // Another document was opened while the write was in flight: its state must not
+            // be touched by the save of the previous one.
+            if (!ReferenceEquals(_currentFile, file)) return true;
+            // The file just written is the version the editor held when the save started:
+            // re-arm the external change watch so the save itself is not reported as another
+            // program's rewrite.
+            WatchCurrentFile();
+            MarkSavedSnapshot(text, encoding, lineEnding);
             return true;
         }
 
@@ -1957,16 +2034,18 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
             var file = await picker.PickSaveFileAsync();
             if (file == null) return false;
-            await WriteFileAsync(file,
-                TextFileCodec.Encode(Editor.Text, _currentFileEncoding, _currentFileLineEnding));
+            // Capture what is written before the await: edits typed during the write are not
+            // part of the saved bytes and must stay marked as unsaved.
+            string text = Editor.Text;
+            var encoding = _currentFileEncoding;
+            var lineEnding = _currentFileLineEnding;
+            await WriteFileAsync(file, TextFileCodec.Encode(text, encoding, lineEnding));
             _currentFile = file;
             AddToRecentFiles(file);
             RememberSession(FindRecentToken(file.Path), file.Path);
             // A save is not an external change: re-subscribe without reporting it.
             WatchCurrentFile();
-            _isDirty = false;
-            ClearDraft();
-            UpdateTitle();
+            MarkSavedSnapshot(text, encoding, lineEnding);
             return true;
         }
 
@@ -2044,15 +2123,14 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                     return;
                 }
 
-                // The editor only holds the document as it was loaded: saving on top of it now
-                // would make it the backup and drop the newer saved version from the backup
-                // slot. Saving first keeps both versions, and takes a different route for the
-                // common case where the newer backup is the only copy worth keeping.
+                // Keep the newer backup in memory before any save: saving rotates .bak and
+                // would drop the very version the user chose to restore.
+                byte[] backupBytes = await Task.Run(() => File.ReadAllBytes(backupPath));
                 if (_isDirty && !await SaveAsync())
                 {
                     return;
                 }
-                await RestoreFromBackupAsync(path!);
+                await RestoreFromBackupAsync(path!, backupBytes);
             }
             catch (Exception ex)
             {
@@ -2107,6 +2185,13 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         {
             try { DraftFile.Delete(_draftFolder); }
             catch (Exception ex) { Debug.Write($"Error deleting the draft: {ex.Message}"); }
+        }
+
+        // Deletes the draft only when it belongs to the document in the editor: the draft
+        // file is shared, so clearing it blindly would drop another file's unsaved work.
+        private void ClearDraftIfOwned()
+        {
+            if (DraftFile.BelongsTo(_draftFolder, _currentFile?.Path)) ClearDraft();
         }
 
         // Offers the draft of the document the editor holds, named or untitled. The timer
@@ -2278,14 +2363,22 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
 
                 byte[] bytes = await Task.Run(() => File.ReadAllBytes(path));
                 var (text, encoding) = TextFileCodec.Decode(bytes);
-                if (ExternalChange.IsSameText(text, Editor.Text))
-                {
-                    // Nothing actually changed: keep the undo history and the caret.
-                    return;
-                }
                 _currentFileEncoding = encoding;
                 _currentFileLineEnding = TextFileCodec.DetectLineEnding(text);
+                if (ExternalChange.IsSameText(text, Editor.Text))
+                {
+                    // Nothing actually changed: keep the undo history and the caret, but adopt
+                    // the file's encoding and re-arm the watch so the bar does not come back.
+                    MarkClean();
+                    ClearDraftIfOwned();
+                    UpdateFormatText();
+                    WatchCurrentFile();
+                    UpdateTitle();
+                    return;
+                }
                 SetEditorText(text);
+                MarkClean();
+                ClearDraftIfOwned();
                 UpdateFormatText();
                 // The version just read is the one now on screen: changes from here on are new.
                 WatchCurrentFile();
@@ -2979,6 +3072,9 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 // Outside edits to this document are reported from now on.
                 WatchCurrentFile();
                 SetEditorText(text);
+                MarkClean();
+                // The opened file's encoding and line endings are now the save format.
+                UpdateFormatText();
                 // The file just opened is the one the next plain launch reopens; the caret is
                 // recorded after the text, so it belongs to this document and not the previous
                 // one (the resume path restores the older position right after).

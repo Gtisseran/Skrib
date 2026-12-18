@@ -152,10 +152,16 @@ public class ExternalChangeTests : IDisposable
     }
 
     [Fact]
-    public void IsSameText_MatchesTheEditorExactly()
+    public void IsSameText_MatchesTheEditorWhateverTheLineEndings()
     {
-        Assert.True(ExternalChange.IsSameText("a\r\nb", "a\r\nb"));
-        Assert.False(ExternalChange.IsSameText("a\r\nb", "a\nb"));
+        // The TextBox holds one CR per break: a file that only differs by its line-ending
+        // convention is the same text and must keep its undo history on reload.
+        Assert.True(ExternalChange.IsSameText("a\r\nb", "a\rb"));
+        Assert.True(ExternalChange.IsSameText("a\nb", "a\rb"));
+        Assert.True(ExternalChange.IsSameText("a\rb", "a\rb"));
+        Assert.True(ExternalChange.IsSameText("one line", "one line"));
+        Assert.False(ExternalChange.IsSameText("a\r\nb", "a\rb "));
+        Assert.False(ExternalChange.IsSameText("a\r\nb", "a\rc"));
         Assert.False(ExternalChange.IsSameText(null, "a"));
     }
 }

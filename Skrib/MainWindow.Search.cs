@@ -271,7 +271,9 @@ namespace Skrib
                 string.Equals(Editor.SelectedText, query, StringComparison.OrdinalIgnoreCase))
             {
                 Editor.SelectedText = ReplaceTextBox.Text;
-                _isDirty = true;
+                // Drop matches computed before the replacement so the jump uses the new text.
+                _cachedMatches = null;
+                RefreshDirtyState();
             }
             FindNextMatch();
         }
@@ -284,9 +286,20 @@ namespace Skrib
             if (updated == Editor.Text) return;
 
             _suppressDirty = true;
-            try { Editor.Text = updated; }
+            try
+            {
+                // Replace through the selection so the whole operation stays one undo step;
+                // assigning Editor.Text directly would clear the undo history.
+                Editor.SelectAll();
+                Editor.SelectedText = updated;
+                Editor.Select(0, 0);
+            }
             finally { _suppressDirty = false; }
-            _isDirty = true;
+            RefreshDirtyState();
+            // The replacement resets the caret to the start: restart the counter and drop the
+            // stale match list so it never shows an old position or an old count.
+            _searchMatchIndex = 0;
+            _cachedMatches = null;
             QueueUiRefresh();
             UpdateSearchCount();
         }

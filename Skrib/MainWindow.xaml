@@ -249,7 +249,8 @@
                                 <FontIcon x:Name="MenuPreviewIcon" Glyph="&#xE890;" />
                             </MenuFlyoutItem.Icon>
                             <MenuFlyoutItem.KeyboardAccelerators>
-                                <KeyboardAccelerator Key="V" Modifiers="Control,Shift" />
+                                <!-- Ctrl+Shift+M, not Ctrl+Shift+V: that one is "Paste without formatting". -->
+                                <KeyboardAccelerator Key="M" Modifiers="Control,Shift" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
                     </MenuBarItem>

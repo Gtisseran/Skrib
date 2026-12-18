@@ -112,6 +112,7 @@ public static class UiStrings
         new("error.save", "Save error", "Erreur lors de l'enregistrement", "Error al guardar"),
         new("error.restoreBackup", "Unable to restore the backup", "Impossible de restaurer la sauvegarde", "No se puede restaurar la copia de seguridad"),
         new("error.noBackup", "This document has no backup to restore.", "Ce document n'a pas de sauvegarde à restaurer.", "Este documento no tiene ninguna copia de seguridad que restaurar."),
+        new("error.backupChanged", "The document changed during the restore; the backup was not applied.", "Le document a changé pendant la restauration ; la sauvegarde n'a pas été appliquée.", "El documento cambió durante la restauración; la copia de seguridad no se aplicó."),
         new("dialog.backupNewer.title", "Restore the previous version?", "Restaurer la version précédente ?", "¿Restaurar la versión anterior?"),
         new("dialog.backupNewer.body", "The backup {0} was saved after this document. Restore it into the editor? Nothing is written until you save.", "La sauvegarde {0} a été enregistrée après ce document. La restaurer dans l'éditeur ? Rien n'est écrit sur le disque avant votre enregistrement.", "La copia de seguridad {0} se guardó después de este documento. ¿Restaurarla en el editor? No se escribe nada en el disco hasta que guarde."),
         new("dialog.backupNewer.restore", "Restore", "Restaurer", "Restaurar"),
