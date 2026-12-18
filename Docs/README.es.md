@@ -29,6 +29,12 @@ Hecho con WinUI 3 para Windows 10 y Windows 11.
 - Idiomas de la interfaz: francés, inglés, español
 - Enlace para valorar la aplicación en Microsoft Store
 
+## 📸 Capturas
+
+| Claro | Oscuro |
+| --- | --- |
+| ![Skrib en tema claro](screenshot-light-es.png) | ![Skrib en tema oscuro](screenshot-dark-es.png) |
+
 ## 📦 Instalación
 
 Skrib está disponible solo en [Microsoft Store](https://apps.microsoft.com/detail/9p9tb8st018k). Las actualizaciones se entregan automáticamente a través de la Store.

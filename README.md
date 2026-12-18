@@ -29,6 +29,12 @@ Built with WinUI 3 for Windows 10 and Windows 11.
 - Interface languages: French, English, Spanish
 - Microsoft Store rating link
 
+## 📸 Screenshots
+
+| Light | Dark |
+| --- | --- |
+| ![Skrib in light theme](Docs/screenshot-light-en.png) | ![Skrib in dark theme](Docs/screenshot-dark-en.png) |
+
 ## 📦 Installation
 
 Skrib is available exclusively from the [Microsoft Store](https://apps.microsoft.com/detail/9p9tb8st018k). Updates are delivered automatically through the Store.
