@@ -2598,12 +2598,32 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             }
         }
 
-        // Opens a prefilled GitHub issue: label "bug" and a body with the app and Windows versions.
+        // Asks whether the report is a bug or an idea, then opens the matching prefilled
+        // GitHub issue: label "bug" or "enhancement", plus the app and Windows versions.
         private async void IssueButton_Click(object sender, RoutedEventArgs e)
         {
+            if (this.Content?.XamlRoot == null) return;
+
             try
             {
-                var url = IssueLink.BuildUrl(GetVersionString(), Environment.OSVersion.VersionString);
+                var dialog = new ContentDialog
+                {
+                    Title = S("about.issue.chooseTitle"),
+                    Content = S("about.issue.chooseBody"),
+                    PrimaryButtonText = S("about.issue.bug"),
+                    SecondaryButtonText = S("about.issue.idea"),
+                    CloseButtonText = S("dialog.cancel"),
+                    DefaultButton = ContentDialogButton.Primary,
+                    RequestedTheme = LoadTheme(),
+                    XamlRoot = this.Content.XamlRoot,
+                };
+                var result = await dialog.ShowAsync();
+                if (result == ContentDialogResult.None) return;
+
+                var kind = result == ContentDialogResult.Secondary
+                    ? IssueLink.IssueKind.Idea
+                    : IssueLink.IssueKind.Bug;
+                var url = IssueLink.BuildUrl(GetVersionString(), Environment.OSVersion.VersionString, kind);
                 await Launcher.LaunchUriAsync(new Uri(url));
             }
             catch (Exception ex)

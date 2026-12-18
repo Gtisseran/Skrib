@@ -19,6 +19,10 @@ public static class UiStrings
     {
         new("about.version", "Version", "Version", "Versión"),
         new("about.issue", "Report a problem", "Signaler un problème", "Informar de un problema"),
+        new("about.issue.chooseTitle", "What do you want to report?", "Que voulez-vous signaler ?", "¿Qué quieres informar?"),
+        new("about.issue.chooseBody", "Choose Bug for a problem, or Idea for a new feature.", "Choisissez Bug pour un problème, ou Idée pour une nouvelle fonctionnalité.", "Elige Bug para un problema, o Idea para una nueva función."),
+        new("about.issue.bug", "Bug", "Bug", "Error"),
+        new("about.issue.idea", "Idea", "Idée", "Idea"),
         new("about.rate", "Rate", "Noter", "Valorar"),
         new("doc.untitled", "Untitled", "Sans titre", "Sin título"),
         new("status.ready", "Ready", "Prêt", "Listo"),
