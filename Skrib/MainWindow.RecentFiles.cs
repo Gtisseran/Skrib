@@ -162,9 +162,8 @@ namespace Skrib
                     return;
                 }
 
-                // The save prompt belongs to OpenFileFromStorageFileAsync: asking here
-                // too would show the dialog twice after "Don't save" (the document
-                // stays dirty).
+                // The shared open path switches to the tab that already holds this file,
+                // or opens it in its own tab, so the current document is left untouched.
                 await OpenFileFromStorageFileAsync(file);
             }
             catch (Exception ex)

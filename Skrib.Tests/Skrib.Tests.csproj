@@ -46,6 +46,7 @@
     <Compile Include="..\Skrib\ExternalChange.cs" Link="ExternalChange.cs" />
     <Compile Include="..\Skrib\LineDiff.cs" Link="LineDiff.cs" />
     <Compile Include="..\Skrib\IssueLink.cs" Link="IssueLink.cs" />
+    <Compile Include="..\Skrib\TabList.cs" Link="TabList.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->
