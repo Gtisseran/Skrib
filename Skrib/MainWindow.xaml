@@ -10,7 +10,7 @@
     Title="Skrib">
 
 
-    <Grid x:Name="RootGrid" KeyDown="RootGrid_KeyDown">
+    <Grid x:Name="RootGrid" KeyDown="RootGrid_KeyDown" PreviewKeyDown="RootGrid_PreviewKeyDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -161,8 +161,8 @@
                                 <KeyboardAccelerator Key="V" Modifiers="Control" Invoked="DisplayOnlyAccelerator_Invoked" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
-                        <!-- Ctrl+Shift+V is handled in RootGrid_KeyDown: the editor is focused,
-                             so the accelerator would never fire from a menu bar item. -->
+                        <!-- Display-only accelerator, like the items above; Ctrl+Shift+V runs the
+                             paste in RootGrid_PreviewKeyDown only, so the accelerator must not invoke it. -->
                         <MenuFlyoutItem x:Name="MenuPastePlain" Text="Coller sans mise en forme" Click="PastePlain_Click">
                             <MenuFlyoutItem.Icon>
                                 <SymbolIcon Symbol="Paste" />

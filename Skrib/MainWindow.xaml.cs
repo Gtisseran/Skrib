@@ -682,19 +682,27 @@ namespace Skrib
                 e.Handled = true;
                 return;
             }
-            // Ctrl+Shift+V pastes the clipboard text alone, without the formatting a browser
-            // or Word brings with it. The editor's native paste owns Ctrl+V only.
-            if (e.Key == VirtualKey.V && IsControlDown() && IsShiftDown() && !_showMarkdownPreview && !IsSearchFieldFocused())
-            {
-                _ = PasteWithoutFormattingAsync();
-                e.Handled = true;
-                return;
-            }
             // F5 in the editor inserts the date and time, as Windows Notepad does.
             if (e.Key == VirtualKey.F5 && !_showMarkdownPreview && !IsSearchFieldFocused())
             {
                 InsertTimeDate();
                 e.Handled = true;
+            }
+        }
+
+        // Ctrl+Shift+V pastes the clipboard text alone, without the formatting a browser
+        // or Word brings with it. It runs on PreviewKeyDown so the key is handled before
+        // the editor's own Ctrl+Shift+V paste, which would otherwise paste a second time.
+        // The menu accelerator is display-only (DisplayOnlyAccelerator_Invoked).
+        private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.V && IsControlDown() && IsShiftDown())
+            {
+                e.Handled = true;
+                if (!_showMarkdownPreview && !IsSearchFieldFocused())
+                {
+                    _ = PasteWithoutFormattingAsync();
+                }
             }
         }
 
