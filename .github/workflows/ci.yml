@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build the app
+        run: dotnet build Skrib/Skrib.csproj -c Debug -p:Platform=x64
+
+      - name: Run the tests
+        run: dotnet test Skrib.Tests/Skrib.Tests.csproj --logger "console;verbosity=normal"
