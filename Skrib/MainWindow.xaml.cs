@@ -1154,9 +1154,13 @@ namespace Skrib
 
             SectionAboutTitle.Text = S("settings.section.about");
             AboutTitle.Text = "Skrib";
-            GitHubButtonText.Text = "GitHub";
-            RateButtonText.Text = S("about.rate");
-            IssueButtonText.Text = S("about.issue");
+            // Icon-only buttons: tooltip and screen reader name carry the label.
+            ToolTipService.SetToolTip(GitHubButton, "GitHub");
+            AutomationProperties.SetName(GitHubButton, "GitHub");
+            ToolTipService.SetToolTip(RateButton, S("about.rate"));
+            AutomationProperties.SetName(RateButton, S("about.rate"));
+            ToolTipService.SetToolTip(IssueButton, S("about.issue"));
+            AutomationProperties.SetName(IssueButton, S("about.issue"));
 
             UpdateAboutVersion();
             UpdateTitle();
