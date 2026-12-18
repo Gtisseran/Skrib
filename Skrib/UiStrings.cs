@@ -18,6 +18,7 @@ public static class UiStrings
     public static readonly Entry[] All =
     {
         new("about.version", "Version", "Version", "Versión"),
+        new("about.issue", "Report a problem", "Signaler un problème", "Informar de un problema"),
         new("about.rate", "Rate", "Noter", "Valorar"),
         new("doc.untitled", "Untitled", "Sans titre", "Sin título"),
         new("status.ready", "Ready", "Prêt", "Listo"),

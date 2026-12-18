@@ -1156,6 +1156,7 @@ namespace Skrib
             AboutTitle.Text = "Skrib";
             GitHubButtonText.Text = "GitHub";
             RateButtonText.Text = S("about.rate");
+            IssueButtonText.Text = S("about.issue");
 
             UpdateAboutVersion();
             UpdateTitle();
@@ -2590,6 +2591,20 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
             catch (Exception ex)
             {
                 Debug.Write($"Error opening GitHub page: {ex.Message}");
+            }
+        }
+
+        // Opens a prefilled GitHub issue: label "bug" and a body with the app and Windows versions.
+        private async void IssueButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var url = IssueLink.BuildUrl(GetVersionString(), Environment.OSVersion.VersionString);
+                await Launcher.LaunchUriAsync(new Uri(url));
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error opening the issue page: {ex.Message}");
             }
         }
 

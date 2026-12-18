@@ -855,6 +855,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <Button Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" x:Name="GitHubButton"
@@ -874,6 +875,16 @@
                             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                                 <FontIcon Glyph="&#xE734;" FontSize="14" VerticalAlignment="Center" />
                                 <TextBlock x:Name="RateButtonText" Text="Noter" FontSize="12" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="IssueButton"
+                                Click="IssueButton_Click"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,10">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE7BA;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock x:Name="IssueButtonText" Text="Signaler un problème" FontSize="12" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Button>
                     </Grid>
