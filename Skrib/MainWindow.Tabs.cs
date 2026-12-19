@@ -39,15 +39,18 @@ namespace Skrib
         private bool _suppressTabBar;
         private List<string>? _renderedTabLabels;
         private int _renderedActiveTabIndex = -1;
+        private bool _renderedTabDark;
 
         // Colours of the active tab and of the hover feedback, per theme. The active tab also
         // gets a bold label and an accent underline, so state never relies on colour alone.
         private static readonly Windows.UI.Color TabActiveDarkBg = Windows.UI.Color.FromArgb(0xFF, 0x32, 0x32, 0x32);
         private static readonly Windows.UI.Color TabActiveLightBg = Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+        private static readonly Windows.UI.Color TabActiveHoverDark = Windows.UI.Color.FromArgb(0xFF, 0x3D, 0x3D, 0x3D);
+        private static readonly Windows.UI.Color TabActiveHoverLight = Windows.UI.Color.FromArgb(0xFF, 0xF2, 0xF2, 0xF2);
         private static readonly Windows.UI.Color TabAccentDark = Windows.UI.Color.FromArgb(0xFF, 0x60, 0xCD, 0xFF);
         private static readonly Windows.UI.Color TabAccentLight = Windows.UI.Color.FromArgb(0xFF, 0x00, 0x5F, 0xB8);
-        private static readonly Windows.UI.Color TabHoverDark = Windows.UI.Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF);
-        private static readonly Windows.UI.Color TabHoverLight = Windows.UI.Color.FromArgb(0x14, 0x00, 0x00, 0x00);
+        private static readonly Windows.UI.Color TabHoverDark = Windows.UI.Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF);
+        private static readonly Windows.UI.Color TabHoverLight = Windows.UI.Color.FromArgb(0x1A, 0x00, 0x00, 0x00);
 
         #region Tabs
 
@@ -337,9 +340,12 @@ namespace Skrib
 
             if (_renderedTabLabels != null && _renderedTabLabels.SequenceEqual(labels))
             {
-                if (_renderedActiveTabIndex != _tabs.ActiveIndex)
+                // A theme switch keeps the labels and the active tab, but the colours below
+                // depend on the theme: restyle so they follow Light, Dark and System.
+                if (_renderedActiveTabIndex != _tabs.ActiveIndex || _renderedTabDark != dark)
                 {
                     _renderedActiveTabIndex = _tabs.ActiveIndex;
+                    _renderedTabDark = dark;
                     _suppressTabBar = true;
                     try
                     {
@@ -371,6 +377,7 @@ namespace Skrib
             }
             _renderedTabLabels = labels;
             _renderedActiveTabIndex = _tabs.ActiveIndex;
+            _renderedTabDark = dark;
             BringActiveTabIntoView();
         }
 
@@ -463,26 +470,43 @@ namespace Skrib
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             };
-            // The active look is drawn by the content Border; the list item only supplies
-            // hover feedback and the keyboard focus rectangle.
-            var hover = new SolidColorBrush(dark ? TabHoverDark : TabHoverLight);
+            // The content Border draws every state (rest, hover, active) with the same
+            // rounded shape; the list item only keeps the keyboard focus rectangle. Its own
+            // state backgrounds stay transparent so hover does not draw a square behind the
+            // rounded tab.
             var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            item.Resources["ListViewItemBackgroundPointerOver"] = hover;
-            item.Resources["ListViewItemBackgroundPressed"] = hover;
+            item.Resources["ListViewItemBackgroundPointerOver"] = transparent;
+            item.Resources["ListViewItemBackgroundPressed"] = transparent;
             item.Resources["ListViewItemBackgroundSelected"] = transparent;
-            item.Resources["ListViewItemBackgroundSelectedPointerOver"] = hover;
-            item.Resources["ListViewItemBackgroundSelectedPressed"] = hover;
+            item.Resources["ListViewItemBackgroundSelectedPointerOver"] = transparent;
+            item.Resources["ListViewItemBackgroundSelectedPressed"] = transparent;
+            item.PointerEntered += (_, _) => SetTabHover(item, true);
+            item.PointerExited += (_, _) => SetTabHover(item, false);
             StyleTabItem(item, active, dark);
             return item;
+        }
+
+        // Hover feedback lives on the tab's own Border (see StyleTabItem). The flag is kept
+        // in Tag so a selection change or a theme switch can restyle an item without
+        // losing whether the pointer is still over it.
+        private void SetTabHover(ListViewItem item, bool hovered)
+        {
+            if ((item.Tag is true) == hovered) return;
+            item.Tag = hovered;
+            bool dark = (this.Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark;
+            StyleTabItem(item, item.IsSelected, dark);
         }
 
         private static void StyleTabItem(ListViewItem item, bool active, bool dark)
         {
             if (item.Content is not Border border) return;
+            bool hovered = item.Tag is true;
             var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             border.Background = active
-                ? new SolidColorBrush(dark ? TabActiveDarkBg : TabActiveLightBg)
-                : transparent;
+                ? new SolidColorBrush(dark
+                    ? (hovered ? TabActiveHoverDark : TabActiveDarkBg)
+                    : (hovered ? TabActiveHoverLight : TabActiveLightBg))
+                : (hovered ? new SolidColorBrush(dark ? TabHoverDark : TabHoverLight) : transparent);
             border.BorderBrush = active
                 ? new SolidColorBrush(dark ? TabAccentDark : TabAccentLight)
                 : transparent;
@@ -494,11 +518,13 @@ namespace Skrib
                     title.FontWeight = active
                         ? Microsoft.UI.Text.FontWeights.SemiBold
                         : Microsoft.UI.Text.FontWeights.Normal;
-                    title.Opacity = active ? 1.0 : 0.62;
+                    // Inactive text stays above 4.5:1 on the light and dark backdrops;
+                    // hover lifts it without reaching the active weight.
+                    title.Opacity = active ? 1.0 : (hovered ? 0.85 : 0.68);
                 }
                 if (stack.Children.Count > 1 && stack.Children[1] is Button close)
                 {
-                    close.Opacity = active ? 0.9 : 0.55;
+                    close.Opacity = active ? 0.9 : (hovered ? 0.85 : 0.65);
                 }
             }
         }

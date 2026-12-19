@@ -29,6 +29,8 @@ public static class UiStrings
         new("status.chars", "chars", "caractères", "caracteres"),
         new("status.lnCol", "Ln {0}, Col {1}", "Ligne {0}, Col. {1}", "Lín. {0}, Col. {1}"),
         new("status.preview", "Preview | ", "Aperçu | ", "Vista previa | "),
+        new("status.modified", "Modified", "Modifié", "Modificado"),
+        new("status.modifiedTip", "This document has unsaved changes", "Ce document contient des modifications non enregistrées", "Este documento tiene cambios sin guardar"),
         new("format.title", "Encoding and line endings", "Encodage et fins de ligne", "Codificación y fin de línea"),
         new("format.convert", "Save this document as…", "Enregistrer ce document en…", "Guardar este documento como…"),
         new("format.system", "ANSI (system code page)", "ANSI (page de code système)", "ANSI (página de códigos del sistema)"),

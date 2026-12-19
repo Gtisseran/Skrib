@@ -496,6 +496,15 @@
                         <TextBlock x:Name="StatusText" Text="Prêt" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <!-- Discreet unsaved-changes marker, matching the * in the tab and window title. -->
+                        <StackPanel x:Name="DirtyIndicator" Orientation="Horizontal" Spacing="6"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                            <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                     Fill="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock x:Name="DirtyIndicatorText" Text="Modifié" FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
                         <!-- Encoding and line endings of the open file, click to convert. -->
                         <Button x:Name="FormatButton"
                                 Click="FormatButton_Click"
@@ -516,43 +525,54 @@
 
         <!-- SETTINGS PAGE (NOTEPAD STYLE) -->
         <Grid x:Name="SettingsView" Grid.Row="1" Visibility="Collapsed" Background="Transparent">
+            <!-- One full-width frame holds the header and the scrollable content, so the back
+                 button and the cards share the same left and right edges and wide windows are
+                 used instead of centering the page in a narrow column. -->
+            <Grid HorizontalAlignment="Stretch">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Header: back button + large title, like Windows Notepad -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Padding="16,16,20,12" VerticalAlignment="Center">
-                <Button x:Name="BackButton"
-                        Click="BackButton_Click"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Width="36" Height="36"
-                        Padding="0"
-                        CornerRadius="6"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        VerticalAlignment="Center"
-                        Margin="0,1.5,0,-1.5"
-                        ToolTipService.ToolTip="Retour">
-                    <!-- Segoe MDL2 Assets is pinned explicitly: the private-use codepoint would
-                         otherwise be resolved by the system font fallback, whose metrics (and
-                         glyph) differ from one Windows build to another. The 1.5 px margin
-                         aligns the chevron with the cap-height band of the 28 px title:
-                         Segoe MDL2 has a 1 em ascent and no descent, while Segoe UI has a
-                         1.33 em line height and a 0.70 em cap height. -->
-                    <FontIcon Glyph="&#xE72B;" FontSize="16" FontFamily="Segoe MDL2 Assets" />
-                </Button>
-                <TextBlock x:Name="SettingsTitleText"
-                           Text="Paramètres"
-                           FontSize="28"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
-            </StackPanel>
+            <!-- Header: back button + large title, like Windows Notepad. -->
+            <Grid Grid.Row="0" Padding="20,20,20,12">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <Button x:Name="BackButton"
+                            Click="BackButton_Click"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Width="36" Height="36"
+                            Padding="0"
+                            CornerRadius="6"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="0,1.5,0,-1.5"
+                            ToolTipService.ToolTip="Retour">
+                        <!-- Segoe MDL2 Assets is pinned explicitly: the private-use codepoint would
+                             otherwise be resolved by the system font fallback, whose metrics (and
+                             glyph) differ from one Windows build to another. The 1.5 px margin
+                             aligns the chevron with the cap-height band of the 28 px title:
+                             Segoe MDL2 has a 1 em ascent and no descent, while Segoe UI has a
+                             1.33 em line height and a 0.70 em cap height. -->
+                        <FontIcon Glyph="&#xE72B;" FontSize="16" FontFamily="Segoe MDL2 Assets" />
+                    </Button>
+                    <TextBlock x:Name="SettingsTitleText"
+                               Text="Paramètres"
+                               FontSize="28"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
 
-            <!-- Content: responsive (side-by-side when wide, stacked when narrow) -->
-            <ScrollViewer Grid.Row="1" Padding="20,0,20,24" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <!-- Content: responsive (side-by-side when wide, stacked when narrow). -->
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled"
+                          HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                <!-- Same 20 px side padding as the header above, inside the shared frame. -->
+                <Grid Padding="20,0,20,28">
                 <Grid x:Name="SettingsContentGrid"
+                      HorizontalAlignment="Stretch"
                       ColumnSpacing="24"
                       RowSpacing="0"
                       Loaded="SettingsContentGrid_Loaded"
@@ -575,7 +595,7 @@
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     MinHeight="76"
                                     Padding="16,12"
                                     HorizontalAlignment="Stretch">
@@ -590,7 +610,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
                                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                             VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE790;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -633,7 +653,7 @@
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     MinHeight="76"
                                     Padding="16,12"
                                     HorizontalAlignment="Stretch">
@@ -648,7 +668,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
                                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                             VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE81E;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -684,7 +704,7 @@
 <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     MinHeight="76"
                                     Padding="16,12"
                                     HorizontalAlignment="Stretch">
@@ -699,7 +719,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
                                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                             VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE775;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -752,7 +772,7 @@
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     MinHeight="76"
                                     Padding="16,12"
                                     HorizontalAlignment="Stretch">
@@ -767,7 +787,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
                                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                             VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE751;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -796,7 +816,7 @@
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     MinHeight="76"
                                     Padding="16,12"
                                     HorizontalAlignment="Stretch">
@@ -811,7 +831,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
                                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                             VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE8C9;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -839,7 +859,7 @@
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     MinHeight="76"
                                     Padding="16,12"
                                     HorizontalAlignment="Stretch">
@@ -854,7 +874,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
                                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                             VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE70F;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -884,12 +904,12 @@
 
                     <!-- Right about panel, like Windows Notepad (moves below when narrow) -->
                     <StackPanel x:Name="SettingsAboutColumn" Grid.Column="1" Grid.Row="0" Spacing="8" HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                    <TextBlock x:Name="SectionAboutTitle" Text="À propos de cette application" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SectionAboutTitle" Text="À propos de cette application" FontSize="14" FontWeight="SemiBold" Margin="4,0,0,4" TextWrapping="Wrap" />
 
                     <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                             BorderThickness="1"
-                            CornerRadius="6"
+                            CornerRadius="8"
                             MinHeight="76"
                             Padding="16,12"
                             HorizontalAlignment="Stretch">
@@ -903,7 +923,7 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                            <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
                                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                     VerticalAlignment="Center">
                                 <Image Source="ms-appx:///Assets/Square44x44Logo.targetsize-24.png" Width="24" Height="24"
@@ -948,7 +968,9 @@
                     </StackPanel>
 
                 </Grid>
+                </Grid>
             </ScrollViewer>
+            </Grid>
         </Grid>
     </Grid>
 </Window>

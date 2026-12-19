@@ -1188,6 +1188,9 @@ namespace Skrib
 
             SectionAboutTitle.Text = S("settings.section.about");
             AboutTitle.Text = "Skrib";
+            DirtyIndicatorText.Text = S("status.modified");
+            ToolTipService.SetToolTip(DirtyIndicator, S("status.modifiedTip"));
+            AutomationProperties.SetName(DirtyIndicatorText, S("status.modifiedTip"));
             // Icon-only buttons: tooltip and screen reader name carry the label.
             ToolTipService.SetToolTip(GitHubButton, "GitHub");
             AutomationProperties.SetName(GitHubButton, "GitHub");
@@ -1554,6 +1557,11 @@ namespace Skrib
             {
                 // Show the dirty marker in the visible custom title bar, not only in the OS title.
                 WindowTitleStatus.Text = $"{name}{dirtyMark}";
+            }
+            if (DirtyIndicator != null)
+            {
+                // Same state as the * in the tab and the title bar, shown in the status bar.
+                DirtyIndicator.Visibility = _isDirty ? Visibility.Visible : Visibility.Collapsed;
             }
             try
             {
