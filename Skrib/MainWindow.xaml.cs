@@ -43,8 +43,14 @@ namespace Skrib
         private MenuFlyoutItem? _contextPaste;
         private MenuFlyoutItem? _contextPastePlain;
         private MenuFlyoutItem? _contextSelectAll;
+        private bool? _settingsWideLayout;
+        private bool? _settingsComboBoxesStacked;
+        // Last snapped widths actually written below; re-writing the same GridLength
+        // would still invalidate the grids and re-measure the page on every resize tick.
+        private double? _settingsAboutWidth;
+        private double? _settingsThemeComboWidth;
+        private double? _settingsComboWidth;
         private double? _titleMaxWidth;
-        private double _editorSidePadding = 24;
         private ScrollViewer? _editorScrollViewer;
         private bool _closeConfirmed;
         private bool _closeDialogOpen;
@@ -113,6 +119,7 @@ namespace Skrib
             UpdateAboutVersion();
             UpdateCaretInfo();
             UpdateFormatText();
+            UpdateWordWrapState();
             Editor.Loaded += Editor_Loaded;
             StartDraftTimer();
             StartExternalChangeTimer();
@@ -641,8 +648,7 @@ namespace Skrib
         {
             MainView.Visibility = Visibility.Collapsed;
             SettingsView.Visibility = Visibility.Visible;
-            UpdateTitle();
-            BackButton.Focus(FocusState.Programmatic);
+            _ = DispatcherQueue.TryEnqueue(() => UpdateSettingsLayout(SettingsContentGrid.ActualWidth));
         }
 
         private void BackButton_Click(object sender, RoutedEventArgs e)
@@ -654,8 +660,6 @@ namespace Skrib
         {
             SettingsView.Visibility = Visibility.Collapsed;
             MainView.Visibility = Visibility.Visible;
-            UpdateTitle();
-            if (!_showMarkdownPreview) Editor.Focus(FocusState.Programmatic);
         }
 
         private void RootGrid_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -734,6 +738,124 @@ namespace Skrib
             return Microsoft.UI.Input.InputKeyboardSource
                 .GetKeyStateForCurrentThread(VirtualKey.Control)
                 .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        }
+
+        // Keeps the settings page usable at every window size:
+        // - wide: main column and "About" column side by side;
+        // - medium: "About" moves below the main column;
+        // - narrow: dropdowns also move below their labels and stretch to the card width.
+        private void SettingsContentGrid_Loaded(object sender, RoutedEventArgs e)
+        {
+            UpdateSettingsLayout(SettingsContentGrid.ActualWidth);
+        }
+
+        private void SettingsContentGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateSettingsLayout(e.NewSize.Width);
+        }
+
+        private void UpdateSettingsLayout(double width)
+        {
+            if (double.IsNaN(width) || width <= 0)
+            {
+                return;
+            }
+
+            bool isWide = width >= 900;
+            bool stackComboBoxes = width < 560;
+
+            double aboutWidth = 0;
+            if (isWide)
+            {
+                // Scale the "About" column continuously with the window instead of
+                // snapping between breakpoints, so dragging the window stays fluid.
+                // The 8 px step keeps a drag-resize from relaying out on every pixel.
+                aboutWidth = Math.Clamp(Math.Round(width * 0.30 / 8) * 8, 280, 340);
+                if (_settingsAboutWidth != aboutWidth)
+                {
+                    _settingsAboutWidth = aboutWidth;
+                    AboutColumn.Width = new GridLength(aboutWidth);
+                }
+            }
+
+            if (_settingsWideLayout != isWide)
+            {
+                _settingsWideLayout = isWide;
+                if (isWide)
+                {
+                    SettingsContentGrid.ColumnSpacing = 24;
+                    SettingsContentGrid.RowSpacing = 0;
+                    Grid.SetRow(SettingsAboutColumn, 0);
+                    Grid.SetColumn(SettingsAboutColumn, 1);
+                    Grid.SetColumnSpan(SettingsAboutColumn, 1);
+                }
+                else
+                {
+                    // Forces a rewrite when the page goes wide again (Width was 0 here).
+                    _settingsAboutWidth = null;
+                    AboutColumn.Width = new GridLength(0);
+                    SettingsContentGrid.ColumnSpacing = 0;
+                    SettingsContentGrid.RowSpacing = 24;
+                    Grid.SetRow(SettingsAboutColumn, 1);
+                    Grid.SetColumn(SettingsAboutColumn, 0);
+                    Grid.SetColumnSpan(SettingsAboutColumn, 2);
+                }
+            }
+
+            // The dropdowns shrink with the card and only move below the labels
+            // when there is no longer enough room to keep them inline.
+            double mainWidth = isWide ? width - aboutWidth - 24 : width;
+            // Same 8 px step: fewer real width changes during a drag-resize.
+            double themeWidth = Math.Clamp(Math.Round(mainWidth * 0.38 / 8) * 8, 220, 280);
+            double comboWidth = Math.Clamp(Math.Round(mainWidth * 0.32 / 8) * 8, 200, 240);
+
+            if (_settingsComboBoxesStacked != stackComboBoxes)
+            {
+                _settingsComboBoxesStacked = stackComboBoxes;
+                // Forces a rewrite when the dropdowns leave the stacked layout
+                // (their Width is NaN while stacked).
+                _settingsThemeComboWidth = null;
+                _settingsComboWidth = null;
+                ApplySettingsComboBoxLayout(ThemeComboBox, stackComboBoxes);
+                ApplySettingsComboBoxLayout(BackdropComboBox, stackComboBoxes);
+                ApplySettingsComboBoxLayout(LangComboBox, stackComboBoxes);
+            }
+
+            if (!stackComboBoxes)
+            {
+                if (_settingsThemeComboWidth != themeWidth)
+                {
+                    _settingsThemeComboWidth = themeWidth;
+                    ThemeComboBox.Width = themeWidth;
+                }
+                if (_settingsComboWidth != comboWidth)
+                {
+                    _settingsComboWidth = comboWidth;
+                    BackdropComboBox.Width = comboWidth;
+                    LangComboBox.Width = comboWidth;
+                }
+            }
+        }
+
+        private static void ApplySettingsComboBoxLayout(ComboBox comboBox, bool stacked)
+        {
+            if (stacked)
+            {
+                Grid.SetRow(comboBox, 1);
+                Grid.SetColumn(comboBox, 0);
+                Grid.SetColumnSpan(comboBox, 3);
+                comboBox.Width = double.NaN;
+                comboBox.HorizontalAlignment = HorizontalAlignment.Stretch;
+                comboBox.Margin = new Thickness(0, 8, 0, 0);
+            }
+            else
+            {
+                Grid.SetRow(comboBox, 0);
+                Grid.SetColumn(comboBox, 2);
+                Grid.SetColumnSpan(comboBox, 1);
+                comboBox.HorizontalAlignment = HorizontalAlignment.Right;
+                comboBox.Margin = new Thickness(0);
+            }
         }
 
         #endregion
@@ -1034,6 +1156,7 @@ namespace Skrib
 
             SectionAppearanceTitle.Text = S("settings.section.appearance");
             ThemeHeaderTitle.Text = S("settings.theme.title");
+            ThemeHeaderDesc.Text = S("settings.theme.desc");
             ThemeLightComboText.Text = S("settings.theme.light");
             ThemeDarkComboText.Text = S("settings.theme.dark");
             ThemeSystemComboText.Text = S("settings.theme.system");
@@ -1043,6 +1166,7 @@ namespace Skrib
             BackdropAcrylicComboText.Text = S("settings.backdrop.acrylic");
 
             LangHeaderTitle.Text = S("settings.language.title");
+            LangHeaderDesc.Text = S("settings.language.desc");
             LangFrComboText.Text = S("settings.lang.fr");
             LangEsComboText.Text = S("settings.lang.es");
             LangEnComboText.Text = S("settings.lang.en");
@@ -1050,7 +1174,9 @@ namespace Skrib
 
             SectionEditorTitle.Text = S("settings.section.editor");
             WordWrapTitle.Text = S("settings.wordWrap.title");
+            WordWrapDesc.Text = S("settings.wordWrap.desc");
             SpellCheckTitle.Text = S("settings.spellCheck.title");
+            SpellCheckDesc.Text = S("settings.spellCheck.desc");
             EditorBgTitle.Text = S("settings.editorBg.title");
             EditorBgDesc.Text = S("settings.editorBg.desc");
             AutomationProperties.SetName(WordWrapToggle, S("settings.wordWrap.title"));
@@ -1062,16 +1188,22 @@ namespace Skrib
 
             SectionAboutTitle.Text = S("settings.section.about");
             AboutTitle.Text = "Skrib";
-            // Text buttons: the visible label is also the screen reader name.
-            GitHubButton.Content = "GitHub";
-            RateButton.Content = S("about.rate");
-            IssueButton.Content = S("about.issue");
+            // Icon-only buttons: tooltip and screen reader name carry the label.
+            ToolTipService.SetToolTip(GitHubButton, "GitHub");
+            AutomationProperties.SetName(GitHubButton, "GitHub");
+            ToolTipService.SetToolTip(RateButton, S("about.rate"));
+            AutomationProperties.SetName(RateButton, S("about.rate"));
+            ToolTipService.SetToolTip(IssueButton, S("about.issue"));
+            AutomationProperties.SetName(IssueButton, S("about.issue"));
 
             UpdateAboutVersion();
             // The tab labels (Untitled, close buttons) are rebuilt in the new language.
             _renderedTabLabels = null;
             UpdateTitle();
             UpdateCaretInfo();
+            UpdateWordWrapState();
+            UpdateSpellCheckState();
+            UpdateEditorBgState();
             UpdateMarkdownViewState();
             UpdateFormatText();
             ToolTipService.SetToolTip(FormatButton, S("format.title"));
@@ -1109,6 +1241,7 @@ namespace Skrib
                 {
                     WordWrapToggle.IsOn = isWrap;
                     Editor.TextWrapping = isWrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+                    UpdateWordWrapState();
                 }
             }
             catch (Exception ex)
@@ -1123,23 +1256,14 @@ namespace Skrib
             Editor.TextWrapping = WordWrapToggle.IsOn ? TextWrapping.Wrap : TextWrapping.NoWrap;
             try { ApplicationData.Current.LocalSettings.Values["WordWrap"] = WordWrapToggle.IsOn; }
             catch (Exception ex) { Debug.Write($"Error saving word wrap setting: {ex.Message}"); }
+            UpdateWordWrapState();
         }
 
-        // Keeps text lines at a comfortable reading width on wide windows: the side
-        // padding grows past 24 px once the editor is wider than 880 px, while the
-        // background still fills the whole row.
-        private const double EditorTextMaxWidth = 880;
-        private const double EditorMinSidePadding = 24;
-
-        private void Editor_SizeChanged(object sender, SizeChangedEventArgs e)
+        // Keeps the toggle state label in sync (fixed-width label so the toggle never shifts).
+        private void UpdateWordWrapState()
         {
-            double width = e.NewSize.Width;
-            if (double.IsNaN(width) || width <= 0) return;
-            double side = Math.Max(EditorMinSidePadding,
-                Math.Round((width - EditorTextMaxWidth) / 2 / 4) * 4);
-            if (Math.Abs(side - _editorSidePadding) < 0.5) return;
-            _editorSidePadding = side;
-            Editor.Padding = new Thickness(side, 16, side, 24);
+            bool isOn = WordWrapToggle != null && WordWrapToggle.IsOn;
+            WordWrapStateText.Text = isOn ? S("common.on") : S("common.off");
         }
 
         // Spell check stays off until the user asks for it (see SettingsDefaults.SpellCheck):
@@ -1162,6 +1286,7 @@ namespace Skrib
             // The alternative suggestions and the add-to-dictionary entry follow the toggle;
             // the autocorrect menu stays off so the editor never rewrites what was typed.
             Editor.IsTextPredictionEnabled = false;
+            UpdateSpellCheckState();
         }
 
         private void SpellCheckToggle_Toggled(object sender, RoutedEventArgs e)
@@ -1170,7 +1295,16 @@ namespace Skrib
             Editor.IsSpellCheckEnabled = SpellCheckToggle.IsOn;
             try { ApplicationData.Current.LocalSettings.Values["SpellCheck"] = SpellCheckToggle.IsOn; }
             catch (Exception ex) { Debug.Write($"Error saving spell check setting: {ex.Message}"); }
+            UpdateSpellCheckState();
         }
+
+        // Keeps the spell check state label in sync (same fixed width as word wrap).
+        private void UpdateSpellCheckState()
+        {
+            bool isOn = SpellCheckToggle != null && SpellCheckToggle.IsOn;
+            SpellCheckStateText.Text = isOn ? S("common.on") : S("common.off");
+        }
+
 
         // Transparent mode lets the window backdrop show through the text area.
         // On first run (no settings file yet) the default is the opaque editor
@@ -1250,6 +1384,7 @@ namespace Skrib
             var currentTheme = Editor.RequestedTheme;
             Editor.RequestedTheme = currentTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
             Editor.RequestedTheme = currentTheme;
+            UpdateEditorBgState();
         }
 
         // Opaque editor background colors. MUST stay in sync with the Editor TextBox
@@ -1326,6 +1461,13 @@ namespace Skrib
             }
         }
 
+        // Keeps the toggle state label in sync (fixed-width label so the toggle never shifts).
+        private void UpdateEditorBgState()
+        {
+            bool isOn = EditorBgToggle != null && EditorBgToggle.IsOn;
+            EditorBgStateText.Text = isOn ? S("common.on") : S("common.off");
+        }
+
         #region Font Zoom
 
         // Editor font size zoom bounds; the default matches the XAML FontSize of the TextBox.
@@ -1400,41 +1542,27 @@ namespace Skrib
         private void UpdateTitle()
         {
             var untitled = S("doc.untitled");
+            var ready = S("status.ready");
             var name = _currentFile != null ? _currentFile.Name : untitled;
             var dirtyMark = _isDirty ? "*" : "";
-            bool settingsOpen = SettingsView != null && SettingsView.Visibility == Visibility.Visible;
-            string windowTitle = settingsOpen ? S("settings.title") : $"{name}{dirtyMark}";
-            this.Title = $"Skrib - {windowTitle}";
+            this.Title = $"Skrib - {name}{dirtyMark}";
             if (WindowTitleText != null)
             {
                 WindowTitleText.Text = "Skrib";
             }
             if (WindowTitleStatus != null)
             {
-                // The custom title bar shows the active document, or the settings page name.
-                WindowTitleStatus.Text = windowTitle;
+                // Show the dirty marker in the visible custom title bar, not only in the OS title.
+                WindowTitleStatus.Text = $"{name}{dirtyMark}";
             }
-            // Save state in words and icon, not only the asterisk: new / modified / saved.
-            if (StatusText != null && StatusIcon != null)
+            try
             {
-                if (_currentFile == null && !_isDirty)
-                {
-                    StatusText.Text = S("status.newDoc");
-                    StatusIcon.Glyph = "\uE7C3";
-                }
-                else if (_isDirty)
-                {
-                    StatusText.Text = S("status.modified");
-                    StatusIcon.Glyph = "\uE70F";
-                }
-                else
-                {
-                    StatusText.Text = S("status.saved");
-                    StatusIcon.Glyph = "\uE73E";
-                }
-                StatusText.FontWeight = _isDirty
-                    ? Microsoft.UI.Text.FontWeights.SemiBold
-                    : Microsoft.UI.Text.FontWeights.Normal;
+                StatusText.Text = _currentFile != null ? _currentFile.Path : ready;
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error reading file path: {ex.Message}");
+                StatusText.Text = _currentFile != null ? _currentFile.Name : ready;
             }
             UpdateMarkdownViewState();
             UpdateTabBar();
@@ -2970,14 +3098,13 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         #region File Activation
 
         // Single open path shared by the picker, the recent files, drag & drop and the
-        // file activation: size guard, encoding-aware read, recent list. The file opens in
-        // its own tab, or its existing tab comes forward when it is already open.
+        // file activation: size guard, save prompt, encoding-aware read, recent list.
         public async Task OpenFileFromStorageFileAsync(StorageFile file)
         {
             try
             {
-                // Reject the sizes a plain TextBox cannot handle smoothly before loading:
-                // the re-wrap and the caret scan are O(document).
+                // Reject the sizes a plain TextBox cannot handle smoothly before
+                // prompting: the re-wrap and the caret scan are O(document).
                 var properties = await file.GetBasicPropertiesAsync();
                 if (properties.Size > (ulong)MaxOpenFileBytes)
                 {
@@ -3039,7 +3166,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
 
         // Opens a file named on the command line. No StorageFile is at hand there, so it is
         // resolved from its path first; the shared open path still runs the size guard, the
-        // encoding detection, the recent-files update and the tab handling.
+        // save prompt, the encoding detection and the recent-files update.
         public async Task OpenFileFromPathAsync(string path)
         {
             try
@@ -3097,8 +3224,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 }
                 if (file == null) return;
 
-                // The shared open path keeps the current document in its tab and opens
-                // the dropped file in its own tab (or switches to it when already open).
+                // The save prompt lives inside OpenFileFromStorageFileAsync (single dialog).
                 await OpenFileFromStorageFileAsync(file);
             }
             catch (Exception ex)

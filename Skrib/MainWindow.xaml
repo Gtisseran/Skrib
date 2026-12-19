@@ -442,7 +442,7 @@
                 </Grid>
             </Border>
 
-                        <TextBox x:Name="Editor" Grid.Row="3" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="14" Padding="24,16,24,24" PlaceholderText="Commencez à écrire…" TextChanged="Editor_TextChanged" SelectionChanged="Editor_SelectionChanged" SizeChanged="Editor_SizeChanged" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.HorizontalScrollMode="Enabled">
+            <TextBox x:Name="Editor" Grid.Row="3" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="14" PlaceholderText="Commencez à écrire…" TextChanged="Editor_TextChanged" SelectionChanged="Editor_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.HorizontalScrollMode="Enabled">
                 <TextBox.Resources>
                     <!-- Opaque editor background colors: keep in sync with the
                          OpaqueLightColor / OpaqueDarkColor constants in MainWindow.xaml.cs
@@ -453,21 +453,15 @@
                                 <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF"/>
                                 <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF"/>
                                 <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF"/>
-                                <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#767676"/>
-                                <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#767676"/>
-                                <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#767676"/>
                             </ResourceDictionary>
                             <ResourceDictionary x:Key="Dark">
                                 <SolidColorBrush x:Key="TextControlBackground" Color="#202020"/>
                                 <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#202020"/>
                                 <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#202020"/>
-                                <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#9A9A9A"/>
-                                <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#9A9A9A"/>
-                                <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#9A9A9A"/>
                             </ResourceDictionary>
-                        </ResourceDictionary.ThemeDictionaries>
-                    </ResourceDictionary>
-                </TextBox.Resources>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </TextBox.Resources>
             </TextBox>
 
             <!--
@@ -499,7 +493,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <FontIcon x:Name="StatusIcon" Glyph="&#xE7C3;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="StatusText" Text="Nouveau document" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="StatusText" Text="Prêt" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
                         <!-- Encoding and line endings of the open file, click to convert. -->
@@ -527,8 +521,8 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Header: back button + page title, aligned with the settings column. -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="24,12,24,6" MaxWidth="860" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+            <!-- Header: back button + large title, like Windows Notepad -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Padding="16,16,20,12" VerticalAlignment="Center">
                 <Button x:Name="BackButton"
                         Click="BackButton_Click"
                         Background="Transparent"
@@ -544,221 +538,416 @@
                     <!-- Segoe MDL2 Assets is pinned explicitly: the private-use codepoint would
                          otherwise be resolved by the system font fallback, whose metrics (and
                          glyph) differ from one Windows build to another. The 1.5 px margin
-                         aligns the chevron with the cap-height band of the 24 px title:
+                         aligns the chevron with the cap-height band of the 28 px title:
                          Segoe MDL2 has a 1 em ascent and no descent, while Segoe UI has a
                          1.33 em line height and a 0.70 em cap height. -->
                     <FontIcon Glyph="&#xE72B;" FontSize="16" FontFamily="Segoe MDL2 Assets" />
                 </Button>
                 <TextBlock x:Name="SettingsTitleText"
                            Text="Paramètres"
-                           FontSize="24"
+                           FontSize="28"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />
             </StackPanel>
 
-            <!-- Content: one compact list, capped to a readable width and centered. The
-                 ScrollViewer itself is capped (860 px of content + 2 × 24 px padding) so it
-                 centers exactly like the header above it. -->
-            <ScrollViewer Grid.Row="1" MaxWidth="908" HorizontalAlignment="Stretch"
-                          Padding="24,4,24,28"
-                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="28">
+            <!-- Content: responsive (side-by-side when wide, stacked when narrow) -->
+            <ScrollViewer Grid.Row="1" Padding="20,0,20,24" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid x:Name="SettingsContentGrid"
+                      ColumnSpacing="24"
+                      RowSpacing="0"
+                      Loaded="SettingsContentGrid_Loaded"
+                      SizeChanged="SettingsContentGrid_SizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="AboutColumn" Width="320" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                    <!-- Appearance -->
-                    <StackPanel Spacing="2">
-                        <TextBlock x:Name="SectionAppearanceTitle" Text="Apparence" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <StackPanel x:Name="SettingsMainColumn" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Stretch" Spacing="24">
 
-                        <Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="ThemeHeaderTitle" Text="Thème" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                <ComboBox Grid.Column="1" x:Name="ThemeComboBox"
-                                          SelectionChanged="ThemeComboBox_SelectionChanged"
-                                          Width="240"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Center">
-                                    <ComboBoxItem Tag="Light">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE706;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="ThemeLightComboText" Text="Clair" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                    <ComboBoxItem Tag="Dark">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE708;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="ThemeDarkComboText" Text="Sombre" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                    <ComboBoxItem Tag="Default">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE770;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="ThemeSystemComboText" Text="Système" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                </ComboBox>
-                            </Grid>
-                        </Border>
+                        <!-- Appearance -->
+                        <StackPanel Spacing="8" HorizontalAlignment="Stretch">
+                            <TextBlock x:Name="SectionAppearanceTitle" Text="Apparence" FontSize="14" FontWeight="SemiBold" Margin="4,0,0,4" />
 
-                        <Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock x:Name="BackdropHeaderTitle" Text="Arrière-plan de la fenêtre" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                    <TextBlock x:Name="BackdropHeaderDesc" Text="Mica s'accorde avec le bureau ; Acrylique est plus transparent." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ComboBox Grid.Column="1" x:Name="BackdropComboBox"
-                                          SelectionChanged="BackdropComboBox_SelectionChanged"
-                                          Width="240"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Center">
-                                    <ComboBoxItem Tag="Mica">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE81E;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="BackdropMicaComboText" Text="Mica" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                    <ComboBoxItem Tag="Acrylic">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE8B9;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="BackdropAcrylicComboText" Text="Acrylique" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                </ComboBox>
-                            </Grid>
-                        </Border>
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    MinHeight="76"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="16" RowSpacing="0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                        <Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="LangHeaderTitle" Text="Langue" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                <ComboBox Grid.Column="1" x:Name="LangComboBox"
-                                          SelectionChanged="LangComboBox_SelectionChanged"
-                                          Width="240"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Center">
-                                    <ComboBoxItem Tag="fr">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="LangFrComboText" Text="Français (FR)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                    <ComboBoxItem Tag="es">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="LangEsComboText" Text="Español (ES)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                    <ComboBoxItem Tag="en">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="LangEnComboText" Text="English (EN)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                    <ComboBoxItem Tag="System">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE770;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="LangSystemComboText" Text="Système" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        </StackPanel>
-                                    </ComboBoxItem>
-                                </ComboBox>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE790;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
 
-                    <!-- Editor -->
-                    <StackPanel Spacing="2">
-                        <TextBlock x:Name="SectionEditorTitle" Text="Éditeur" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="ThemeHeaderTitle" Text="Thème de l'application" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock x:Name="ThemeHeaderDesc" Text="Choisissez le thème à afficher dans Skrib" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
 
-                        <Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="WordWrapTitle" Text="Retour automatique à la ligne" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                <ToggleSwitch Grid.Column="1" x:Name="WordWrapToggle"
-                                              IsOn="True"
-                                              Toggled="WordWrapToggle_Toggled"
-                                              VerticalAlignment="Center"
-                                              MinWidth="0"
-                                              OnContent=""
-                                              OffContent="" />
-                            </Grid>
-                        </Border>
+                                    <ComboBox Grid.Column="2" x:Name="ThemeComboBox"
+                                              SelectionChanged="ThemeComboBox_SelectionChanged"
+                                              Width="280"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="Light">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE706;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="ThemeLightComboText" Text="Clair" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Tag="Dark">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE708;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="ThemeDarkComboText" Text="Sombre" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Tag="Default">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE770;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="ThemeSystemComboText" Text="Utiliser le thème du système" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                    </ComboBox>
+                                </Grid>
+                            </Border>
 
-                        <Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="SpellCheckTitle" Text="Vérification orthographique" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                <ToggleSwitch Grid.Column="1" x:Name="SpellCheckToggle"
-                                              IsOn="False"
-                                              Toggled="SpellCheckToggle_Toggled"
-                                              VerticalAlignment="Center"
-                                              MinWidth="0"
-                                              OnContent=""
-                                              OffContent="" />
-                            </Grid>
-                        </Border>
+                            
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    MinHeight="76"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="16" RowSpacing="0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                        <Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock x:Name="EditorBgTitle" Text="Transparence de l'éditeur" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                    <TextBlock x:Name="EditorBgDesc" Text="Laisser voir l'arrière-plan derrière le texte." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ToggleSwitch Grid.Column="1" x:Name="EditorBgToggle"
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE81E;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="BackdropHeaderTitle" Text="Arrière-plan" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock x:Name="BackdropHeaderDesc" Text="Choisissez l'arrière-plan affiché dans Skrib" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <ComboBox Grid.Column="2" x:Name="BackdropComboBox"
+                                              SelectionChanged="BackdropComboBox_SelectionChanged"
+                                              Width="240"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="Mica">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE81E;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="BackdropMicaComboText" Text="Mica" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Tag="Acrylic">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE8B9;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="BackdropAcrylicComboText" Text="Acrylique" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                    </ComboBox>
+                                </Grid>
+                            </Border>
+
+<Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    MinHeight="76"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="16" RowSpacing="0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE775;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="LangHeaderTitle" Text="Langue" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock x:Name="LangHeaderDesc" Text="Choisissez la langue de l'application" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <ComboBox Grid.Column="2" x:Name="LangComboBox"
+                                              SelectionChanged="LangComboBox_SelectionChanged"
+                                              Width="240"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="fr">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangFrComboText" Text="Français (FR)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Tag="es">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangEsComboText" Text="Español (ES)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Tag="en">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangEnComboText" Text="English (EN)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Tag="System">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE770;" FontSize="16" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="LangSystemComboText" Text="Système" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                    </ComboBox>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Editor -->
+                        <StackPanel Spacing="8" HorizontalAlignment="Stretch">
+                            <TextBlock x:Name="SectionEditorTitle" Text="Éditeur" FontSize="14" FontWeight="SemiBold" Margin="4,0,0,4" />
+
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    MinHeight="76"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="16" RowSpacing="0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE751;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="WordWrapTitle" Text="Retour automatique à la ligne" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock x:Name="WordWrapDesc" Text="Renvoyer automatiquement le texte à la ligne" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="WordWrapStateText" Text="Activé" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Width="70" TextAlignment="Right" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <ToggleSwitch x:Name="WordWrapToggle"
+                                                      IsOn="True"
+                                                      Toggled="WordWrapToggle_Toggled"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,4,0"
+                                                      MinWidth="0"
+                                                      OnContent="" OffContent="" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Spell check, off by default: see SettingsDefaults.SpellCheck. -->
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    MinHeight="76"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="16" RowSpacing="0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE8C9;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="SpellCheckTitle" Text="Vérification orthographique" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock x:Name="SpellCheckDesc" Text="Signaler les fautes d'orthographe pendant la saisie" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="SpellCheckStateText" Text="Désactivé" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Width="70" TextAlignment="Right" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <ToggleSwitch x:Name="SpellCheckToggle"
+                                                      IsOn="False"
+                                                      Toggled="SpellCheckToggle_Toggled"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,4,0"
+                                                      MinWidth="0"
+                                                      OnContent="" OffContent="" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    MinHeight="76"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="16" RowSpacing="0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE70F;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="EditorBgTitle" Text="Fond de la zone de texte" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock x:Name="EditorBgDesc" Text="Afficher l'arrière-plan de l'application derrière le texte" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="EditorBgStateText" Text="Désactivé" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Width="70" TextAlignment="Right" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <ToggleSwitch x:Name="EditorBgToggle"
                                               IsOn="False"
                                               Toggled="EditorBgToggle_Toggled"
                                               VerticalAlignment="Center"
+                                              Margin="0,0,4,0"
                                               MinWidth="0"
-                                              OnContent=""
-                                              OffContent="" />
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- About -->
-                    <StackPanel Spacing="2">
-                        <TextBlock x:Name="SectionAboutTitle" Text="À propos" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6" />
-
-                        <Border BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="0,8">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Image Source="ms-appx:///Assets/Square44x44Logo.targetsize-24.png" Width="24" Height="24" VerticalAlignment="Center" />
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <TextBlock x:Name="AboutTitle" Text="Skrib" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="AboutDesc" Text="Version" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
-                            <Button x:Name="GitHubButton" Click="GitHubButton_Click" Content="GitHub" />
-                            <Button x:Name="RateButton" Click="RateButton_Click" Content="Noter l'application" />
-                            <Button x:Name="IssueButton" Click="IssueButton_Click" Content="Signaler un problème" />
+                                              OnContent="" OffContent="" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                         </StackPanel>
+
                     </StackPanel>
 
-                </StackPanel>
+                    <!-- Right about panel, like Windows Notepad (moves below when narrow) -->
+                    <StackPanel x:Name="SettingsAboutColumn" Grid.Column="1" Grid.Row="0" Spacing="8" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                    <TextBlock x:Name="SectionAboutTitle" Text="À propos de cette application" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            MinHeight="76"
+                            Padding="16,12"
+                            HorizontalAlignment="Stretch">
+                        <Grid ColumnSpacing="16" RowSpacing="0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    VerticalAlignment="Center">
+                                <Image Source="ms-appx:///Assets/Square44x44Logo.targetsize-24.png" Width="24" Height="24"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Name="AboutTitle" Text="Skrib" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <TextBlock x:Name="AboutDesc" Text="Version" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0" x:Name="GitHubButton"
+                                Click="GitHubButton_Click"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,10">
+                            <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" Fill="{ThemeResource TextFillColorPrimaryBrush}" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /></Viewbox>
+                        </Button>
+
+                        <Button Grid.Column="1" x:Name="RateButton"
+                                Click="RateButton_Click"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,10">
+                            <FontIcon Glyph="&#xE734;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+
+                        <Button Grid.Column="2" x:Name="IssueButton"
+                                Click="IssueButton_Click"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,10">
+                            <FontIcon Glyph="&#xE7BA;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                    </Grid>
+                    </StackPanel>
+
+                </Grid>
             </ScrollViewer>
         </Grid>
     </Grid>
