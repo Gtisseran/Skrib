@@ -319,7 +319,7 @@
             <!-- TAB BAR: one item per open document, plus the new-tab button right after the
                  last tab. The items are built in code (MainWindow.Tabs.cs) so their labels
                  and active state follow the language, theme and modified mark. -->
-            <Grid Grid.Row="1" Padding="0,0,8,0" SizeChanged="TabBarHost_SizeChanged">
+            <Grid Grid.Row="1" Padding="0,0,12,2" SizeChanged="TabBarHost_SizeChanged">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -333,7 +333,7 @@
                           ScrollViewer.HorizontalScrollMode="Enabled"
                           ScrollViewer.VerticalScrollBarVisibility="Disabled"
                           ScrollViewer.VerticalScrollMode="Disabled"
-                          Padding="4,2,0,0">
+                          Padding="6,2,0,2">
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -342,15 +342,15 @@
                 </ListView>
                 <Button x:Name="NewTabButton" Grid.Column="1"
                         Click="NewTab_Click"
-                        Margin="4,2,0,2"
-                        Width="32" Height="30"
+                        Margin="6,2,0,2"
+                        Width="40" Height="40"
                         Padding="0"
                         Background="Transparent"
                         BorderThickness="0"
-                        CornerRadius="4"
+                        CornerRadius="8"
                         VerticalAlignment="Top"
                         ToolTipService.ToolTip="Nouvel onglet">
-                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <FontIcon Glyph="&#xE710;" FontSize="16" />
                 </Button>
             </Grid>
 

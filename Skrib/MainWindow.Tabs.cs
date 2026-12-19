@@ -301,8 +301,8 @@ namespace Skrib
         private void TabBarHost_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             if (TabBarList is null) return;
-            // 8 px right padding + 32 px button + 4 px gap.
-            double available = Math.Max(0, e.NewSize.Width - 44);
+            // 12 px right padding + 40 px button + 6 px gap.
+            double available = Math.Max(0, e.NewSize.Width - 58);
             if (Math.Abs(TabBarList.MaxWidth - available) < 1) return;
             TabBarList.MaxWidth = available;
             BringActiveTabIntoView();
@@ -405,10 +405,10 @@ namespace Skrib
             var title = new TextBlock
             {
                 Text = label,
-                FontSize = 12,
+                FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 180,
+                MaxWidth = 200,
             };
             if (!string.IsNullOrEmpty(path))
             {
@@ -417,15 +417,15 @@ namespace Skrib
 
             var close = new Button
             {
-                Content = new FontIcon { Glyph = "\uE711", FontSize = 8 },
+                Content = new FontIcon { Glyph = "\uE711", FontSize = 10 },
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(0),
                 Margin = new Thickness(0),
-                Width = 26,
-                Height = 26,
+                Width = 28,
+                Height = 28,
                 MinWidth = 0,
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = new CornerRadius(6),
                 VerticalAlignment = VerticalAlignment.Center,
                 Tag = index,
             };
@@ -437,7 +437,7 @@ namespace Skrib
             var stack = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 4,
+                Spacing = 6,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             stack.Children.Add(title);
@@ -445,9 +445,9 @@ namespace Skrib
 
             var content = new Border
             {
-                CornerRadius = new CornerRadius(4, 4, 0, 0),
-                Padding = new Thickness(10, 0, 4, 0),
-                Height = 32,
+                CornerRadius = new CornerRadius(8, 8, 0, 0),
+                Padding = new Thickness(14, 0, 6, 0),
+                Height = 40,
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = stack,
             };
@@ -455,10 +455,10 @@ namespace Skrib
             var item = new ListViewItem
             {
                 Content = content,
-                MinHeight = 32,
+                MinHeight = 40,
                 MinWidth = 0,
                 Padding = new Thickness(0),
-                Margin = new Thickness(4, 0, 0, 0),
+                Margin = new Thickness(6, 0, 0, 0),
                 VerticalContentAlignment = VerticalAlignment.Center,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
@@ -486,7 +486,7 @@ namespace Skrib
             border.BorderBrush = active
                 ? new SolidColorBrush(dark ? TabAccentDark : TabAccentLight)
                 : transparent;
-            border.BorderThickness = new Thickness(0, 0, 0, active ? 2 : 0);
+            border.BorderThickness = new Thickness(0, 0, 0, active ? 3 : 0);
             if (border.Child is StackPanel stack)
             {
                 if (stack.Children.Count > 0 && stack.Children[0] is TextBlock title)
