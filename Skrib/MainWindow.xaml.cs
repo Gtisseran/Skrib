@@ -3098,13 +3098,14 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         #region File Activation
 
         // Single open path shared by the picker, the recent files, drag & drop and the
-        // file activation: size guard, save prompt, encoding-aware read, recent list.
+        // file activation: size guard, encoding-aware read, recent list. The file opens in
+        // its own tab, or its existing tab comes forward when it is already open.
         public async Task OpenFileFromStorageFileAsync(StorageFile file)
         {
             try
             {
-                // Reject the sizes a plain TextBox cannot handle smoothly before
-                // prompting: the re-wrap and the caret scan are O(document).
+                // Reject the sizes a plain TextBox cannot handle smoothly before loading:
+                // the re-wrap and the caret scan are O(document).
                 var properties = await file.GetBasicPropertiesAsync();
                 if (properties.Size > (ulong)MaxOpenFileBytes)
                 {
@@ -3166,7 +3167,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
 
         // Opens a file named on the command line. No StorageFile is at hand there, so it is
         // resolved from its path first; the shared open path still runs the size guard, the
-        // save prompt, the encoding detection and the recent-files update.
+        // encoding detection, the recent-files update and the tab handling.
         public async Task OpenFileFromPathAsync(string path)
         {
             try
@@ -3224,7 +3225,8 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 }
                 if (file == null) return;
 
-                // The save prompt lives inside OpenFileFromStorageFileAsync (single dialog).
+                // The shared open path keeps the current document in its tab and opens
+                // the dropped file in its own tab (or switches to it when already open).
                 await OpenFileFromStorageFileAsync(file);
             }
             catch (Exception ex)
