@@ -111,3 +111,7 @@ Current version: **1.0.4.0**
 - Trust the `.cer` generated next to the package (`AppPackages/*_Test/`) before installing it.
 - Without the `.pfx`, the project still builds but the package is unsigned.
 - Store submissions are signed by Microsoft after publication.
+
+## 🤝 Contributing
+
+Want to help? Read [Contributing](CONTRIBUTING.md) for the guidelines, the setup steps and how to submit a change.

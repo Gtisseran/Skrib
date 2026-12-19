@@ -111,3 +111,7 @@ Versión actual: **1.0.4.0**
 - Confiar en el `.cer` generado junto al paquete (`AppPackages/*_Test/`) antes de instalarlo.
 - Sin el `.pfx`, el proyecto se compila igualmente, pero el paquete no está firmado.
 - Las publicaciones en la Store las firma Microsoft después de la publicación.
+
+## 🤝 Contribuir
+
+¿Quieres ayudar? Lee [Contributing](../CONTRIBUTING.md) para conocer las normas, los pasos de instalación y cómo enviar un cambio.
