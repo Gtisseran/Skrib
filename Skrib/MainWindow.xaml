@@ -741,7 +741,10 @@
                                             HorizontalContentAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                             <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="LangButtonText" Text="Changer de langue" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock x:Name="LangButtonText" Text="Changer de langue" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                <TextBlock x:Name="LangButtonActiveText" Text="Français (FR)" FontSize="11" Opacity="0.8" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            </StackPanel>
                                         </StackPanel>
                                     </Button>
                                 </Grid>

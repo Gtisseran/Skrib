@@ -1220,6 +1220,9 @@ namespace Skrib
             LangSystemComboText.Text = S("settings.lang.system");
             SyncLanguageSelection(mode);
             LangButtonText.Text = S("settings.language.change");
+            LangButtonActiveText.Text = S(_currentLang == LanguageHelper.English ? "settings.lang.en"
+                : _currentLang == LanguageHelper.Spanish ? "settings.lang.es"
+                : "settings.lang.fr");
             AutomationProperties.SetName(LangButton, S("settings.language.change"));
             AutomationProperties.SetName(LangFrOption, S("settings.lang.fr"));
             AutomationProperties.SetName(LangEsOption, S("settings.lang.es"));
