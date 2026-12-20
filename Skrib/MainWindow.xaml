@@ -731,36 +731,18 @@
                                         <TextBlock x:Name="LangHeaderDesc" Text="Choisissez la langue de l'application" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
 
-                                    <ComboBox Grid.Column="2" x:Name="LangComboBox"
-                                              SelectionChanged="LangComboBox_SelectionChanged"
-                                              Width="240"
-                                              HorizontalAlignment="Right"
-                                              VerticalAlignment="Center">
-                                        <ComboBoxItem Tag="fr">
-                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                                <TextBlock x:Name="LangFrComboText" Text="Français (FR)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                            </StackPanel>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem Tag="es">
-                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                                <TextBlock x:Name="LangEsComboText" Text="Español (ES)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                            </StackPanel>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem Tag="en">
-                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                                <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                                <TextBlock x:Name="LangEnComboText" Text="English (EN)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                            </StackPanel>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem Tag="System">
-                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                                <FontIcon Glyph="&#xE770;" FontSize="16" VerticalAlignment="Center" />
-                                                <TextBlock x:Name="LangSystemComboText" Text="Système" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                            </StackPanel>
-                                        </ComboBoxItem>
-                                    </ComboBox>
+                                    <Button Grid.Column="2" x:Name="LangButton"
+                                            Click="LangButton_Click"
+                                            Style="{ThemeResource AccentButtonStyle}"
+                                            Width="240"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            HorizontalContentAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="LangButtonText" Text="Changer de langue" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
                             </Border>
                         </StackPanel>
@@ -972,5 +954,49 @@
             </ScrollViewer>
             </Grid>
         </Grid>
+
+        <!-- In-app page shown as a modal popup when the language button is clicked. -->
+        <ContentDialog x:Name="LanguageDialog"
+                       CloseButtonText="Fermer"
+                       DefaultButton="Close">
+            <StackPanel Width="400" Spacing="20">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Border Width="40" Height="40" CornerRadius="8"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE775;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock x:Name="LanguageDialogTitle"
+                                   Text="Langue"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" />
+                        <TextBlock x:Name="LanguageDialogDesc"
+                                   Text="Choisissez la langue de l'application"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Spacing="2">
+                    <RadioButton Tag="fr" x:Name="LangFrOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                        <TextBlock x:Name="LangFrComboText" Text="Français (FR)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </RadioButton>
+                    <RadioButton Tag="es" x:Name="LangEsOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                        <TextBlock x:Name="LangEsComboText" Text="Español (ES)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </RadioButton>
+                    <RadioButton Tag="en" x:Name="LangEnOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                        <TextBlock x:Name="LangEnComboText" Text="English (EN)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </RadioButton>
+                    <RadioButton Tag="System" x:Name="LangSystemOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                        <TextBlock x:Name="LangSystemComboText" Text="Système" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </RadioButton>
+                </StackPanel>
+            </StackPanel>
+        </ContentDialog>
+
     </Grid>
 </Window>

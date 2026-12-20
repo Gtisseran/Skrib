@@ -50,6 +50,8 @@ namespace Skrib
         private double? _settingsAboutWidth;
         private double? _settingsThemeComboWidth;
         private double? _settingsComboWidth;
+        private bool _syncingLanguageSelection;
+        private bool _languageDialogOpen;
         private double? _titleMaxWidth;
         private ScrollViewer? _editorScrollViewer;
         private bool _closeConfirmed;
@@ -816,9 +818,9 @@ namespace Skrib
                 // (their Width is NaN while stacked).
                 _settingsThemeComboWidth = null;
                 _settingsComboWidth = null;
-                ApplySettingsComboBoxLayout(ThemeComboBox, stackComboBoxes);
-                ApplySettingsComboBoxLayout(BackdropComboBox, stackComboBoxes);
-                ApplySettingsComboBoxLayout(LangComboBox, stackComboBoxes);
+                ApplySettingsControlLayout(ThemeComboBox, stackComboBoxes);
+                ApplySettingsControlLayout(BackdropComboBox, stackComboBoxes);
+                ApplySettingsControlLayout(LangButton, stackComboBoxes);
             }
 
             if (!stackComboBoxes)
@@ -832,29 +834,29 @@ namespace Skrib
                 {
                     _settingsComboWidth = comboWidth;
                     BackdropComboBox.Width = comboWidth;
-                    LangComboBox.Width = comboWidth;
+                    LangButton.Width = comboWidth;
                 }
             }
         }
 
-        private static void ApplySettingsComboBoxLayout(ComboBox comboBox, bool stacked)
+        private static void ApplySettingsControlLayout(FrameworkElement control, bool stacked)
         {
             if (stacked)
             {
-                Grid.SetRow(comboBox, 1);
-                Grid.SetColumn(comboBox, 0);
-                Grid.SetColumnSpan(comboBox, 3);
-                comboBox.Width = double.NaN;
-                comboBox.HorizontalAlignment = HorizontalAlignment.Stretch;
-                comboBox.Margin = new Thickness(0, 8, 0, 0);
+                Grid.SetRow(control, 1);
+                Grid.SetColumn(control, 0);
+                Grid.SetColumnSpan(control, 3);
+                control.Width = double.NaN;
+                control.HorizontalAlignment = HorizontalAlignment.Stretch;
+                control.Margin = new Thickness(0, 8, 0, 0);
             }
             else
             {
-                Grid.SetRow(comboBox, 0);
-                Grid.SetColumn(comboBox, 2);
-                Grid.SetColumnSpan(comboBox, 1);
-                comboBox.HorizontalAlignment = HorizontalAlignment.Right;
-                comboBox.Margin = new Thickness(0);
+                Grid.SetRow(control, 0);
+                Grid.SetColumn(control, 2);
+                Grid.SetColumnSpan(control, 1);
+                control.HorizontalAlignment = HorizontalAlignment.Right;
+                control.Margin = new Thickness(0);
             }
         }
 
@@ -1018,19 +1020,25 @@ namespace Skrib
         {
             var mode = LoadLanguage();
             ApplyLanguage(mode, save: false);
-            LangComboBox.SelectedIndex = FindLanguageIndex(mode);
+            SyncLanguageSelection(mode);
         }
 
-        // Resolves the dropdown entry matching the saved mode (stays correct if items get reordered).
-        private int FindLanguageIndex(string mode)
+        // Mirrors the saved mode into the popup radio buttons without re-applying the language.
+        private void SyncLanguageSelection(string mode)
         {
-            string tag = (mode == LanguageHelper.SystemTag) ? LanguageHelper.SystemTag : mode;
-            for (int i = 0; i < LangComboBox.Items.Count; i++)
+            string tag = LanguageHelper.NormalizeMode(mode);
+            _syncingLanguageSelection = true;
+            try
             {
-                if (LangComboBox.Items[i] is ComboBoxItem item && item.Tag as string == tag)
-                    return i;
+                LangFrOption.IsChecked = tag == LanguageHelper.French;
+                LangEsOption.IsChecked = tag == LanguageHelper.Spanish;
+                LangEnOption.IsChecked = tag == LanguageHelper.English;
+                LangSystemOption.IsChecked = tag == LanguageHelper.SystemTag;
             }
-            return 0;
+            finally
+            {
+                _syncingLanguageSelection = false;
+            }
         }
 
         private static string LoadLanguage()
@@ -1047,11 +1055,35 @@ namespace Skrib
             return LanguageHelper.SystemTag;
         }
 
-        private void LangComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void LangButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!_isInitialized) return;
-            if (LangComboBox.SelectedItem is ComboBoxItem item &&
-                item.Tag is string lang)
+            if (this.Content?.XamlRoot == null || _languageDialogOpen) return;
+            _languageDialogOpen = true;
+            try
+            {
+                LanguageDialog.XamlRoot = this.Content.XamlRoot;
+                // A ContentDialog follows the application theme, not the window's.
+                LanguageDialog.RequestedTheme = LoadTheme();
+                LanguageDialog.CloseButtonText = S("dialog.close");
+                LanguageDialogTitle.Text = S("settings.language.title");
+                LanguageDialogDesc.Text = S("settings.language.desc");
+                SyncLanguageSelection(LoadLanguage());
+                await LanguageDialog.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error showing language dialog: {ex.Message}");
+            }
+            finally
+            {
+                _languageDialogOpen = false;
+            }
+        }
+
+        private void LangOption_Checked(object sender, RoutedEventArgs e)
+        {
+            if (!_isInitialized || _syncingLanguageSelection) return;
+            if (sender is RadioButton option && option.Tag is string lang)
             {
                 try
                 {
@@ -1167,10 +1199,15 @@ namespace Skrib
 
             LangHeaderTitle.Text = S("settings.language.title");
             LangHeaderDesc.Text = S("settings.language.desc");
+            LanguageDialog.CloseButtonText = S("dialog.close");
+            LanguageDialogTitle.Text = S("settings.language.title");
+            LanguageDialogDesc.Text = S("settings.language.desc");
             LangFrComboText.Text = S("settings.lang.fr");
             LangEsComboText.Text = S("settings.lang.es");
             LangEnComboText.Text = S("settings.lang.en");
             LangSystemComboText.Text = S("settings.lang.system");
+            SyncLanguageSelection(mode);
+            LangButtonText.Text = S("settings.language.change");
 
             SectionEditorTitle.Text = S("settings.section.editor");
             WordWrapTitle.Text = S("settings.wordWrap.title");

@@ -87,7 +87,7 @@ public class TranslationCoverageTests
         var xaml = ReadSource(Path.Combine("Skrib", "MainWindow.xaml"));
         var missing = LanguageHelper.Supported
             .Concat(new[] { LanguageHelper.SystemTag })
-            .Where(tag => !xaml.Contains($"<ComboBoxItem Tag=\"{tag}\">", StringComparison.Ordinal))
+            .Where(tag => !xaml.Contains($"<RadioButton Tag=\"{tag}\"", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(missing.Count == 0,
