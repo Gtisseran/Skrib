@@ -352,6 +352,10 @@ namespace Skrib
                     _titleMaxWidth = maxWidth;
                     WindowTitleStatus.MaxWidth = maxWidth;
                 }
+                if (_languageDialogOpen)
+                {
+                    UpdateLanguageDialogWidth(e.NewSize.Width);
+                }
             };
 
             UpdateTitleBarButtons();
@@ -1064,6 +1068,7 @@ namespace Skrib
                 LanguageDialog.XamlRoot = this.Content.XamlRoot;
                 // A ContentDialog follows the application theme, not the window's.
                 LanguageDialog.RequestedTheme = LoadTheme();
+                UpdateLanguageDialogWidth(RootGrid.ActualWidth);
                 LanguageDialog.CloseButtonText = S("dialog.close");
                 LanguageDialogTitle.Text = S("settings.language.title");
                 LanguageDialogDesc.Text = S("settings.language.desc");
@@ -1078,6 +1083,13 @@ namespace Skrib
             {
                 _languageDialogOpen = false;
             }
+        }
+
+        // Keeps the popup inside the window on narrow windows (and at high display scaling).
+        private void UpdateLanguageDialogWidth(double windowWidth)
+        {
+            if (double.IsNaN(windowWidth) || windowWidth <= 0) return;
+            LanguageDialogRoot.Width = Math.Clamp(windowWidth - 96, 240, 400);
         }
 
         private void LangOption_Checked(object sender, RoutedEventArgs e)
