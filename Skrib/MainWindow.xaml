@@ -732,6 +732,7 @@
                                     </StackPanel>
 
                                     <Button Grid.Column="2" x:Name="LangButton"
+                                            AutomationProperties.Name="Changer de langue"
                                             Click="LangButton_Click"
                                             Style="{ThemeResource AccentButtonStyle}"
                                             Width="240"
@@ -982,16 +983,16 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Spacing="2">
-                    <RadioButton Tag="fr" x:Name="LangFrOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                    <RadioButton Tag="fr" x:Name="LangFrOption" GroupName="AppLanguage" AutomationProperties.Name="Français (FR)" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
                         <TextBlock x:Name="LangFrComboText" Text="Français (FR)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </RadioButton>
-                    <RadioButton Tag="es" x:Name="LangEsOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                    <RadioButton Tag="es" x:Name="LangEsOption" GroupName="AppLanguage" AutomationProperties.Name="Español (ES)" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
                         <TextBlock x:Name="LangEsComboText" Text="Español (ES)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </RadioButton>
-                    <RadioButton Tag="en" x:Name="LangEnOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                    <RadioButton Tag="en" x:Name="LangEnOption" GroupName="AppLanguage" AutomationProperties.Name="English (EN)" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
                         <TextBlock x:Name="LangEnComboText" Text="English (EN)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </RadioButton>
-                    <RadioButton Tag="System" x:Name="LangSystemOption" GroupName="AppLanguage" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
+                    <RadioButton Tag="System" x:Name="LangSystemOption" GroupName="AppLanguage" AutomationProperties.Name="Système" Checked="LangOption_Checked" MinWidth="0" MinHeight="40" HorizontalAlignment="Stretch" Padding="8,6">
                         <TextBlock x:Name="LangSystemComboText" Text="Système" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </RadioButton>
                 </StackPanel>

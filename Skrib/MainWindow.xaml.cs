@@ -1220,6 +1220,11 @@ namespace Skrib
             LangSystemComboText.Text = S("settings.lang.system");
             SyncLanguageSelection(mode);
             LangButtonText.Text = S("settings.language.change");
+            AutomationProperties.SetName(LangButton, S("settings.language.change"));
+            AutomationProperties.SetName(LangFrOption, S("settings.lang.fr"));
+            AutomationProperties.SetName(LangEsOption, S("settings.lang.es"));
+            AutomationProperties.SetName(LangEnOption, S("settings.lang.en"));
+            AutomationProperties.SetName(LangSystemOption, S("settings.lang.system"));
 
             SectionEditorTitle.Text = S("settings.section.editor");
             WordWrapTitle.Text = S("settings.wordWrap.title");
