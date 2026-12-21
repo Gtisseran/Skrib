@@ -46,7 +46,7 @@ The helpers that have no WinUI dependency (search, Markdown model, translations,
 ## 📏 Code Guidelines
 
 - Match the style of the code around your change.
-- Keep the UI text in `Skrib/UiStrings.cs`, with one translation per language (English, French, Spanish). Do not write text directly in the UI.
+- Keep the UI text in `Skrib/UiStrings.cs`, with one translation per language (English, French, Spanish, German, Brazilian Portuguese). Do not write text directly in the UI.
 - Keep `Nullable` enabled. The project uses nullable reference types.
 - Keep the explanation comments short and useful.
 - Do not commit build output, `bin/`, `obj/`, `AppPackages/`, or certificate files. The `.gitignore` already covers them.
@@ -59,7 +59,7 @@ The helpers that have no WinUI dependency (search, Markdown model, translations,
 
 ## 🌍 Translations
 
-To add a new text, add an entry to `UiStrings.All` with the English, French and Spanish values, then use its id with `S("your.id")` in the UI. The tests check that no translation is empty and that every id used in `MainWindow.xaml.cs` exists.
+To add a new text, add an entry to `UiStrings.All` with the English, French, Spanish, German and Brazilian Portuguese values, then use its id with `S("your.id")` in the UI. The tests check that no translation is empty and that every id used in `MainWindow.xaml.cs` exists.
 
 > If you want to add a new interface language, open an issue first. The tests in `TranslationCoverageTests.cs` and `LanguageHelper.cs` also need the new language.
 

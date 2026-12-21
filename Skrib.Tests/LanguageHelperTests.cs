@@ -11,6 +11,8 @@ public class LanguageHelperTests
     [InlineData("en")]
     [InlineData("fr")]
     [InlineData("es")]
+    [InlineData("de")]
+    [InlineData("pt")]
     public void NormalizeMode_KeepsSupportedTag(string tag)
     {
         Assert.Equal(tag, LanguageHelper.NormalizeMode(tag));
@@ -23,8 +25,9 @@ public class LanguageHelperTests
     }
 
     [Theory]
-    [InlineData("de")]
     [InlineData("zh")]
+    [InlineData("it")]
+    [InlineData("pt-BR")]
     [InlineData("System ")]
     public void NormalizeMode_FallsBackToFrenchForUnknownTag(string tag)
     {
@@ -43,7 +46,10 @@ public class LanguageHelperTests
     [InlineData("en", true)]
     [InlineData("fr", true)]
     [InlineData("es", true)]
-    [InlineData("de", false)]
+    [InlineData("de", true)]
+    [InlineData("pt", true)]
+    [InlineData("de-DE", false)]
+    [InlineData("pt-BR", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
     public void IsSupported_OnlyAcceptsKnownTags(string? tag, bool expected)
@@ -80,10 +86,27 @@ public class LanguageHelperTests
     }
 
     [Theory]
+    [InlineData("de")]
     [InlineData("de-DE")]
+    [InlineData("de-AT")]
+    public void ResolveSystemLanguage_DetectsGerman(string cultureName)
+    {
+        Assert.Equal(LanguageHelper.German, LanguageHelper.ResolveSystemLanguage(cultureName));
+    }
+
+    [Theory]
+    [InlineData("pt")]
+    [InlineData("pt-BR")]
+    [InlineData("pt-PT")]
+    public void ResolveSystemLanguage_DetectsPortuguese(string cultureName)
+    {
+        Assert.Equal(LanguageHelper.Portuguese, LanguageHelper.ResolveSystemLanguage(cultureName));
+    }
+
+    [Theory]
     [InlineData("zh-CN")]
     [InlineData("ja-JP")]
-    [InlineData("pt-BR")]
+    [InlineData("it-IT")]
     public void ResolveSystemLanguage_FallsBackToEnglish(string cultureName)
     {
         Assert.Equal(LanguageHelper.English, LanguageHelper.ResolveSystemLanguage(cultureName));
@@ -101,7 +124,7 @@ public class LanguageHelperTests
     public void Supported_ExposesExactlyTheShippedLanguages()
     {
         Assert.Equal(
-            new[] { LanguageHelper.English, LanguageHelper.French, LanguageHelper.Spanish },
+            new[] { LanguageHelper.English, LanguageHelper.French, LanguageHelper.Spanish, LanguageHelper.German, LanguageHelper.Portuguese },
             LanguageHelper.Supported);
     }
 

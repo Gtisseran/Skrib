@@ -38,7 +38,7 @@ public class TranslationCoverageTests
                 problems.Add($"Id en double : {entry.Id}");
             }
 
-            var values = new[] { entry.En, entry.Fr, entry.Es };
+            var values = new[] { entry.En, entry.Fr, entry.Es, entry.De, entry.Pt };
             for (int i = 0; i < values.Length; i++)
             {
                 if (string.IsNullOrWhiteSpace(values[i]))
@@ -110,6 +110,8 @@ public class TranslationCoverageTests
         Assert.Equal("Start writing…", entry!.En);
         Assert.Equal("Commencez à écrire…", entry.Fr);
         Assert.Equal("Empieza a escribir…", entry.Es);
+        Assert.Equal("Schreiben Sie los…", entry.De);
+        Assert.Equal("Comece a escrever…", entry.Pt);
 
         var source = ReadSource(Path.Combine("Skrib", "MainWindow.xaml.cs"));
         Assert.True(source.Contains("\"editor.placeholder\"", StringComparison.Ordinal),
@@ -132,11 +134,14 @@ public class TranslationCoverageTests
     public void EverySupportedLanguage_HasADisplayNameInThePicker()
     {
         var xaml = ReadSource(Path.Combine("Skrib", "MainWindow.xaml"));
+        // Brazilian Portuguese is offered with its region code (BR), not its language code.
         var missing = LanguageHelper.Supported
-            .Where(tag => !xaml.Contains($"({tag.ToUpperInvariant()})", StringComparison.Ordinal))
+            .Where(tag => !xaml.Contains($"({RegionCode(tag)})", StringComparison.Ordinal))
             .ToList();
 
-        Assert.True(missing.Count == 0,
-            "Nom affiché absent du sélecteur : " + string.Join(", ", missing));
+                Assert.True(missing.Count == 0, "Nom affiché absent du sélecteur : " + string.Join(", ", missing));
     }
+
+    private static string RegionCode(string tag) =>
+        tag == LanguageHelper.Portuguese ? "BR" : tag.ToUpperInvariant();
 }

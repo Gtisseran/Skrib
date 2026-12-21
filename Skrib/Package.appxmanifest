@@ -31,6 +31,8 @@
 		<Resource Language="en-us"/>
 		<Resource Language="fr-fr"/>
 		<Resource Language="es-es"/>
+		<Resource Language="de-de"/>
+		<Resource Language="pt-br"/>
 	</Resources>
 
 	<Applications>

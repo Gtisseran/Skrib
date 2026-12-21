@@ -26,7 +26,7 @@ Hecho con WinUI 3 para Windows 10 y Windows 11.
 - Ajuste de línea y transparencia del editor opcionales
 - Temas claro, oscuro y del sistema
 - Fondos de ventana Mica y Acrylic
-- Idiomas de la interfaz: francés, inglés, español
+- Idiomas de la interfaz: francés, inglés, español, alemán, portugués de Brasil
 - Enlace para valorar la aplicación en Microsoft Store
 
 ## 📸 Capturas

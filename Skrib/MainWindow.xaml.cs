@@ -1037,6 +1037,8 @@ namespace Skrib
                 LangFrOption.IsChecked = tag == LanguageHelper.French;
                 LangEsOption.IsChecked = tag == LanguageHelper.Spanish;
                 LangEnOption.IsChecked = tag == LanguageHelper.English;
+                LangDeOption.IsChecked = tag == LanguageHelper.German;
+                LangPtOption.IsChecked = tag == LanguageHelper.Portuguese;
                 LangSystemOption.IsChecked = tag == LanguageHelper.SystemTag;
             }
             finally
@@ -1217,16 +1219,22 @@ namespace Skrib
             LangFrComboText.Text = S("settings.lang.fr");
             LangEsComboText.Text = S("settings.lang.es");
             LangEnComboText.Text = S("settings.lang.en");
+            LangDeComboText.Text = S("settings.lang.de");
+            LangPtComboText.Text = S("settings.lang.pt");
             LangSystemComboText.Text = S("settings.lang.system");
             SyncLanguageSelection(mode);
             LangButtonText.Text = S("settings.language.change");
             LangButtonActiveText.Text = S(_currentLang == LanguageHelper.English ? "settings.lang.en"
                 : _currentLang == LanguageHelper.Spanish ? "settings.lang.es"
+                : _currentLang == LanguageHelper.German ? "settings.lang.de"
+                : _currentLang == LanguageHelper.Portuguese ? "settings.lang.pt"
                 : "settings.lang.fr");
             AutomationProperties.SetName(LangButton, S("settings.language.change"));
             AutomationProperties.SetName(LangFrOption, S("settings.lang.fr"));
             AutomationProperties.SetName(LangEsOption, S("settings.lang.es"));
             AutomationProperties.SetName(LangEnOption, S("settings.lang.en"));
+            AutomationProperties.SetName(LangDeOption, S("settings.lang.de"));
+            AutomationProperties.SetName(LangPtOption, S("settings.lang.pt"));
             AutomationProperties.SetName(LangSystemOption, S("settings.lang.system"));
 
             SectionEditorTitle.Text = S("settings.section.editor");

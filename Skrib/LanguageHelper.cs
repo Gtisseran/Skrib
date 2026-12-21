@@ -12,9 +12,11 @@ public static class LanguageHelper
     public const string English = "en";
     public const string French = "fr";
     public const string Spanish = "es";
+    public const string German = "de";
+    public const string Portuguese = "pt";
 
     /// <summary>Language tags the app can display.</summary>
-    public static readonly string[] Supported = { English, French, Spanish };
+    public static readonly string[] Supported = { English, French, Spanish, German, Portuguese };
 
     public static bool IsSupported(string lang)
     {
@@ -49,6 +51,8 @@ public static class LanguageHelper
         {
             case French: return French;
             case Spanish: return Spanish;
+            case German: return German;
+            case Portuguese: return Portuguese;
             default: return English;
         }
     }

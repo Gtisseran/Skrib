@@ -26,7 +26,7 @@ Développé avec WinUI 3 pour Windows 10 et Windows 11.
 - Retour à la ligne et transparence de l'éditeur en option
 - Thèmes clair, sombre et système
 - Arrière-plans de fenêtre Mica et Acrylic
-- Langues de l'interface : français, anglais, espagnol
+- Langues de l'interface : français, anglais, espagnol, allemand, portugais du Brésil
 - Lien pour noter l'application sur le Microsoft Store
 
 ## 📸 Aperçu

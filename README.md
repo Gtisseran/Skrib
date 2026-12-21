@@ -26,7 +26,7 @@ Built with WinUI 3 for Windows 10 and Windows 11.
 - Optional word wrap and editor transparency
 - Light, dark and system themes
 - Mica and Acrylic window backgrounds
-- Interface languages: French, English, Spanish
+- Interface languages: French, English, Spanish, German, Brazilian Portuguese
 - Microsoft Store rating link
 
 ## 📸 Screenshots
