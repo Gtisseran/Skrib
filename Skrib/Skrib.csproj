@@ -75,8 +75,8 @@
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
     <AppxBundle>Never</AppxBundle>
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
-    <Version>1.0.5.0</Version>
-    <PackageVersion>1.0.5.0</PackageVersion>
+    <Version>1.0.5.1</Version>
+    <PackageVersion>1.0.5.1</PackageVersion>
     <GenerateTemporaryStoreCertificate>False</GenerateTemporaryStoreCertificate>
   </PropertyGroup>
 </Project>

@@ -106,7 +106,7 @@ The version must be kept in sync in three places:
 - `Version` and `PackageVersion` in `Skrib/Skrib.csproj`
 - `Version` in `Skrib/Package.appxmanifest`
 
-Current version: **1.0.5.0**
+Current version: **1.0.5.1**
 
 ## 🔏 Local Packaging and Signing
 
