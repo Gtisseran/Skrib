@@ -1,6 +1,6 @@
 <div align="center">
 
-[English](../README.md) · [Français](README.fr.md) · **Español**
+[English](../README.md) · [Français](README.fr.md) · **Español** · [Deutsch](README.de.md) · [Português (Brasil)](README.pt.md)
 
 <img src="ico.png" alt="Logotipo de Skrib" width="220" />
 
@@ -34,6 +34,10 @@ Hecho con WinUI 3 para Windows 10 y Windows 11.
 | Claro | Oscuro |
 | --- | --- |
 | ![Skrib en tema claro](screenshot-light-es.png) | ![Skrib en tema oscuro](screenshot-dark-es.png) |
+
+| Configuración | Idioma | Vista previa de Markdown |
+| --- | --- | --- |
+| ![Configuración](screenshot-settings-es.png) | ![Selector de idioma](screenshot-languages-es.png) | ![Vista previa de Markdown](screenshot-preview-es.png) |
 
 ## 📦 Instalación
 
