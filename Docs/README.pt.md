@@ -106,7 +106,7 @@ A versão deve ser mantida igual em três lugares:
 - `Version` e `PackageVersion` em `Skrib/Skrib.csproj`
 - `Version` em `Skrib/Package.appxmanifest`
 
-Versão atual: **1.0.5.1**
+Versão atual: **1.0.6.0**
 
 ## 🔏 Empacotamento e assinatura locais
 
