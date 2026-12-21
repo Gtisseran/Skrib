@@ -33,11 +33,11 @@ Développé avec WinUI 3 pour Windows 10 et Windows 11.
 
 | Clair | Sombre |
 | --- | --- |
-| ![Skrib en thème clair](screenshot-light-fr.png) | ![Skrib en thème sombre](screenshot-dark-fr.png) |
+| ![Skrib en thème clair](screenshots/fr/screenshot-light-fr.png) | ![Skrib en thème sombre](screenshots/fr/screenshot-dark-fr.png) |
 
 | Paramètres | Langue | Aperçu Markdown |
 | --- | --- | --- |
-| ![Paramètres](screenshot-settings-fr.png) | ![Sélecteur de langue](screenshot-languages-fr.png) | ![Aperçu Markdown](screenshot-preview-fr.png) |
+| ![Paramètres](screenshots/fr/screenshot-settings-fr.png) | ![Sélecteur de langue](screenshots/fr/screenshot-languages-fr.png) | ![Aperçu Markdown](screenshots/fr/screenshot-preview-fr.png) |
 
 ## 📦 Installation
 
