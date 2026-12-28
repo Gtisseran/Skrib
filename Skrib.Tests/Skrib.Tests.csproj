@@ -47,6 +47,7 @@
     <Compile Include="..\Skrib\LineDiff.cs" Link="LineDiff.cs" />
     <Compile Include="..\Skrib\IssueLink.cs" Link="IssueLink.cs" />
     <Compile Include="..\Skrib\TabList.cs" Link="TabList.cs" />
+    <Compile Include="..\Skrib\CommandPaletteModel.cs" Link="CommandPaletteModel.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->

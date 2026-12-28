@@ -670,6 +670,13 @@ namespace Skrib
 
         private void RootGrid_KeyDown(object sender, KeyRoutedEventArgs e)
         {
+            // The palette owns the keyboard while it is open: Escape closes it and the
+            // editor shortcuts (Ctrl+A, Ctrl+G, F5...) stay inert behind it.
+            if (IsCommandPaletteOpen)
+            {
+                if (e.Key == VirtualKey.Escape) CloseCommandPalette();
+                return;
+            }
             if (e.Key == VirtualKey.Escape && SettingsView.Visibility == Visibility.Visible)
             {
                 CloseSettings();
@@ -711,6 +718,13 @@ namespace Skrib
         // The menu accelerator is display-only (DisplayOnlyAccelerator_Invoked).
         private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
+            // Ctrl+Shift+P opens (or closes) the command palette from anywhere in the window.
+            if (e.Key == VirtualKey.P && IsControlDown() && IsShiftDown())
+            {
+                e.Handled = true;
+                ToggleCommandPalette();
+                return;
+            }
             if (e.Key == VirtualKey.V && IsControlDown() && IsShiftDown())
             {
                 e.Handled = true;
@@ -1194,6 +1208,13 @@ namespace Skrib
 
             ToolTipService.SetToolTip(SettingsButton, S("settings.title"));
             ToolTipService.SetToolTip(BackButton, S("settings.back"));
+            ToolTipService.SetToolTip(CommandPaletteButton, S("palette.title"));
+            AutomationProperties.SetName(CommandPaletteButton, S("palette.title"));
+            AutomationProperties.SetName(CommandPaletteSearch, S("palette.search"));
+            CommandPaletteSearch.PlaceholderText = S("palette.placeholder");
+            AutomationProperties.SetHelpText(CommandPaletteSearch, S("palette.placeholder"));
+            CommandPaletteEmptyText.Text = S("palette.noResults");
+            AutomationProperties.SetName(CommandPaletteList, S("palette.title"));
             // Icon-only buttons: a screen reader announces the name, not the tooltip.
             AutomationProperties.SetName(PreviewToggleButton, S("menu.preview"));
             AutomationProperties.SetName(SettingsButton, S("settings.title"));
@@ -1296,6 +1317,11 @@ namespace Skrib
                 ExternalReloadButton.Content = S("dialog.external.reload");
                 ExternalCompareButton.Content = S("dialog.external.compare");
                 ExternalDismissButton.Content = S("dialog.external.keep");
+            }
+            // Rebuild the palette results (and its status sentence) in the new language.
+            if (IsCommandPaletteOpen)
+            {
+                RefreshCommandPalette();
             }
         }
 

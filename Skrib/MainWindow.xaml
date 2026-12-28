@@ -301,6 +301,18 @@
                         <FontIcon Glyph="&#xE890;" FontSize="16" />
                     </ToggleButton>
                     <Button
+                        x:Name="CommandPaletteButton"
+                        Click="CommandPaletteButton_Click"
+                        Margin="0,2,0,2"
+                        Padding="8,6"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="4"
+                        VerticalAlignment="Center"
+                        ToolTipService.ToolTip="Palette de commandes">
+                        <FontIcon Glyph="&#xE721;" FontSize="16" />
+                    </Button>
+                    <Button
                         x:Name="SettingsButton"
                         Click="SettingsButton_Click"
                         Margin="0,2,8,2"
@@ -957,6 +969,115 @@
                 </Grid>
             </ScrollViewer>
             </Grid>
+        </Grid>
+
+        <!--
+            COMMAND PALETTE (Ctrl+Shift+P): an overlay over the content area, centered at the
+            top of the window. The results are grouped by category and built in
+            MainWindow.CommandPalette.cs from the same handlers as the menus.
+        -->
+        <Grid x:Name="CommandPaletteOverlay"
+              Grid.Row="1"
+              Canvas.ZIndex="100"
+              Visibility="Collapsed"
+              Tapped="CommandPaletteOverlay_Tapped">
+            <Grid.Background>
+                <!-- A translucent black veil reads correctly over both themes. -->
+                <SolidColorBrush Color="#59000000" />
+            </Grid.Background>
+            <Border x:Name="CommandPalettePanel"
+                    Tapped="CommandPalettePanel_Tapped"
+                    Width="560"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Margin="16,36,16,16"
+                    CornerRadius="8"
+                    Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    Translation="0,0,16">
+                <Border.Shadow>
+                    <ThemeShadow />
+                </Border.Shadow>
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="CommandPalettePanelTransform" />
+                </Border.RenderTransform>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="CommandPaletteSearch"
+                             Grid.Row="0"
+                             Margin="8,8,8,4"
+                             FontSize="15"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             TextChanged="CommandPaletteSearch_TextChanged"
+                             PreviewKeyDown="CommandPaletteSearch_PreviewKeyDown" />
+                    <Border Grid.Row="1" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <Grid Grid.Row="2" MinHeight="80">
+                        <ListView x:Name="CommandPaletteList"
+                                  SelectionMode="Single"
+                                  IsItemClickEnabled="True"
+                                  ItemClick="CommandPaletteList_ItemClick"
+                                  SelectionChanged="CommandPaletteList_SelectionChanged"
+                                  MaxHeight="360"
+                                  Padding="4,0,4,8"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="MinHeight" Value="36" />
+                                    <Setter Property="Padding" Value="8,6" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="local:CommandPaletteItem">
+                                    <Grid ColumnSpacing="12" AutomationProperties.Name="{x:Bind AutomationName}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Grid.Column="0" Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Title}" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock Grid.Column="2" Text="{x:Bind Shortcut}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                            <ListView.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate x:DataType="local:CommandPaletteGroup">
+                                            <TextBlock Text="{x:Bind Key}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="8,10,8,4" AutomationProperties.HeadingLevel="Level3" />
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ListView.GroupStyle>
+                        </ListView>
+                        <TextBlock x:Name="CommandPaletteEmptyText"
+                                   Visibility="Collapsed"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="16,20,16,20"
+                                   FontSize="13"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </Grid>
+                    <Border Grid.Row="3" Padding="12,6,12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                        <TextBlock x:Name="CommandPaletteStatusText"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </Border>
+                </Grid>
+            </Border>
         </Grid>
 
         <!-- In-app page shown as a modal popup when the language button is clicked. -->

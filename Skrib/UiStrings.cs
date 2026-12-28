@@ -156,6 +156,23 @@ public static class UiStrings
         new("saveAs.txtType", "Text Document", "Document texte (.txt)", "Documento de texto (.txt)", "Textdokument", "Documento de texto"),
         new("saveAs.mdType", "Markdown", "Markdown (.md)", "Markdown (.md)", "Markdown", "Markdown"),
         new("saveAs.otherTextType", "Other text files", "Autres fichiers texte", "Otros archivos de texto", "Andere Textdateien", "Outros arquivos de texto"),
+        new("palette.title", "Command palette", "Palette de commandes", "Paleta de comandos", "Befehlspalette", "Paleta de comandos"),
+        new("palette.placeholder", "Type a command…", "Tapez une commande…", "Escriba un comando…", "Befehl eingeben…", "Digite um comando…"),
+        new("palette.noResults", "No matching commands", "Aucune commande correspondante", "Ningún comando coincide", "Keine passenden Befehle", "Nenhum comando correspondente"),
+        new("palette.search", "Search commands", "Rechercher une commande", "Buscar comandos", "Befehle suchen", "Pesquisar comandos"),
+        new("palette.selected", "{0}: {1}", "{0} : {1}", "{0}: {1}", "{0}: {1}", "{0}: {1}"),
+        new("palette.category.file", "File", "Fichier", "Archivo", "Datei", "Arquivo"),
+        new("palette.category.edit", "Edit", "Édition", "Editar", "Bearbeiten", "Editar"),
+        new("palette.category.view", "View", "Affichage", "Ver", "Ansicht", "Exibir"),
+        new("palette.category.app", "Application", "Application", "Aplicación", "Anwendung", "Aplicativo"),
+        new("palette.command.new", "New document", "Nouveau document", "Nuevo documento", "Neues Dokument", "Novo documento"),
+        new("palette.command.open", "Open file...", "Ouvrir un fichier...", "Abrir archivo...", "Datei öffnen...", "Abrir arquivo..."),
+        new("palette.command.wordWrap.on", "Enable word wrap", "Activer le retour à la ligne", "Activar el ajuste de línea", "Zeilenumbruch aktivieren", "Ativar quebra de linha"),
+        new("palette.command.wordWrap.off", "Disable word wrap", "Désactiver le retour à la ligne", "Desactivar el ajuste de línea", "Zeilenumbruch deaktivieren", "Desativar quebra de linha"),
+        new("palette.command.preview.on", "Show Markdown preview", "Afficher l'aperçu Markdown", "Mostrar vista previa de Markdown", "Markdown-Vorschau anzeigen", "Mostrar visualização de Markdown"),
+        new("palette.command.preview.off", "Hide Markdown preview", "Masquer l'aperçu Markdown", "Ocultar vista previa de Markdown", "Markdown-Vorschau ausblenden", "Ocultar visualização de Markdown"),
+        new("palette.command.theme.light", "Use light theme", "Passer au thème clair", "Usar tema claro", "Helles Design verwenden", "Usar tema claro"),
+        new("palette.command.theme.dark", "Use dark theme", "Passer au thème sombre", "Usar tema oscuro", "Dunkles Design verwenden", "Usar tema escuro"),
     };
 
     private static readonly Dictionary<string, Entry> ById = All.ToDictionary(entry => entry.Id);
