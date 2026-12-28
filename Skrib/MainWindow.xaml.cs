@@ -52,6 +52,7 @@ namespace Skrib
         private double? _settingsComboWidth;
         private bool _syncingLanguageSelection;
         private bool _languageDialogOpen;
+        private bool _issueDialogOpen;
         private double? _titleMaxWidth;
         private ScrollViewer? _editorScrollViewer;
         private bool _closeConfirmed;
@@ -118,6 +119,9 @@ namespace Skrib
             ApplySavedSpellCheck();
             ApplySavedEditorFontSize();
             ApplySavedEditorBg();
+            Editor.SizeChanged += Editor_SizeChangedForSyntax;
+            Editor.RegisterPropertyChangedCallback(Control.FontSizeProperty, Editor_FontSizeChangedForSyntax);
+            ApplySavedSyntaxSettings();
             UpdateAboutVersion();
             UpdateCaretInfo();
             UpdateFormatText();
@@ -210,9 +214,12 @@ namespace Skrib
             Editor.AddHandler(UIElement.PointerWheelChangedEvent, _editorWheelHandler, true);
 
             _editorScrollViewer = sv;
+            sv.ViewChanged -= EditorScrollViewer_ViewChanged;
+            sv.ViewChanged += EditorScrollViewer_ViewChanged;
             UseArrowCursorOverScrollBars(Editor);
             // A resumed document asked for its scroll before this layout existed.
             ApplyPendingScroll();
+            RefreshSyntaxHighlighting();
         }
 
         // Fraction of the raw wheel delta (±120 per notch) applied per tick,
@@ -310,9 +317,23 @@ namespace Skrib
             }
         }
 
-        private void ConfigureCustomTitleBar()
+        // Only the XAML title bar path hides the system title bar: ExtendsContentIntoTitleBar
+        // on the window plus SetTitleBar on the custom bar. Setting AppWindow.TitleBar.
+        // ExtendsContentIntoTitleBar as well mixes the two mechanisms and lets the DWM
+        // title bar paint behind/above the custom one (the native bar reappears).
+        private void ApplyCustomTitleBar()
         {
             this.ExtendsContentIntoTitleBar = true;
+            this.SetTitleBar(AppTitleBar);
+        }
+
+        private void ConfigureCustomTitleBar()
+        {
+            ApplyCustomTitleBar();
+            // A re-activation (restore from minimized, second instance handoff, a
+            // presenter change) can drop the custom title bar and show the native one
+            // back: re-assert it every time the window is activated.
+            this.Activated += (s, e) => ApplyCustomTitleBar();
             if (this.Content is FrameworkElement root)
             {
                 // Keeps caption buttons readable when the OS theme changes under the system theme mode.
@@ -320,6 +341,7 @@ namespace Skrib
                 // theme-matching brush, so it must follow OS theme switches.
                 root.ActualThemeChanged += (s, e) =>
                 {
+                    ApplyCustomTitleBar();
                     UpdateTitleBarButtons();
                     // Tab colours follow the theme: rebuild the items with the new palette.
                     _renderedTabLabels = null;
@@ -328,15 +350,12 @@ namespace Skrib
                     {
                         Debug.Write($"Error in theme change handler: {ex.Message}");
                     }
+                    RefreshSyntaxHighlighting();
                     if (_showMarkdownPreview)
                     {
                         RenderMarkdownPreview();
                     }
                 };
-                if (root.FindName("AppTitleBar") is Border titleBar)
-                {
-                    this.SetTitleBar(titleBar);
-                }
             }
 
             // The file name is centered across the whole title bar; clamp its width so
@@ -372,8 +391,9 @@ namespace Skrib
                 return;
             }
 
+            // Do not touch titleBarCtrl.ExtendsContentIntoTitleBar here: the window-level
+            // ExtendsContentIntoTitleBar in ApplyCustomTitleBar owns the title bar mode.
             var titleBarCtrl = appWindow.TitleBar;
-            titleBarCtrl.ExtendsContentIntoTitleBar = true;
             titleBarCtrl.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
             titleBarCtrl.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
 
@@ -654,7 +674,7 @@ namespace Skrib
         {
             MainView.Visibility = Visibility.Collapsed;
             SettingsView.Visibility = Visibility.Visible;
-            _ = DispatcherQueue.TryEnqueue(() => UpdateSettingsLayout(SettingsContentGrid.ActualWidth));
+            _ = DispatcherQueue.TryEnqueue(() => UpdateSettingsLayout(SettingsBody.ActualWidth - 40));
         }
 
         private void BackButton_Click(object sender, RoutedEventArgs e)
@@ -764,14 +784,23 @@ namespace Skrib
         // - wide: main column and "About" column side by side;
         // - medium: "About" moves below the main column;
         // - narrow: dropdowns also move below their labels and stretch to the card width.
-        private void SettingsContentGrid_Loaded(object sender, RoutedEventArgs e)
+        private void SettingsBody_Loaded(object sender, RoutedEventArgs e)
         {
-            UpdateSettingsLayout(SettingsContentGrid.ActualWidth);
+            UpdateSettingsLayout(SettingsBody.ActualWidth - 40);
         }
 
-        private void SettingsContentGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        private void SettingsBody_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            UpdateSettingsLayout(e.NewSize.Width);
+            UpdateSettingsLayout(e.NewSize.Width - 40);
+        }
+
+        // Moves the About column between the fixed host (wide) and the scroll flow (narrow).
+        private void MoveAboutColumn(bool wide)
+        {
+            var target = wide ? SettingsAboutFixedHost : SettingsAboutFlowHost;
+            if (SettingsAboutColumn.Parent == target) return;
+            if (SettingsAboutColumn.Parent is Panel current) current.Children.Remove(SettingsAboutColumn);
+            target.Children.Add(SettingsAboutColumn);
         }
 
         private void UpdateSettingsLayout(double width)
@@ -801,24 +830,19 @@ namespace Skrib
             if (_settingsWideLayout != isWide)
             {
                 _settingsWideLayout = isWide;
+                MoveAboutColumn(isWide);
                 if (isWide)
                 {
-                    SettingsContentGrid.ColumnSpacing = 24;
+                    SettingsContentPadding.Padding = new Thickness(20, 0, 24, 28);
                     SettingsContentGrid.RowSpacing = 0;
-                    Grid.SetRow(SettingsAboutColumn, 0);
-                    Grid.SetColumn(SettingsAboutColumn, 1);
-                    Grid.SetColumnSpan(SettingsAboutColumn, 1);
                 }
                 else
                 {
                     // Forces a rewrite when the page goes wide again (Width was 0 here).
                     _settingsAboutWidth = null;
                     AboutColumn.Width = new GridLength(0);
-                    SettingsContentGrid.ColumnSpacing = 0;
+                    SettingsContentPadding.Padding = new Thickness(20, 0, 20, 28);
                     SettingsContentGrid.RowSpacing = 24;
-                    Grid.SetRow(SettingsAboutColumn, 1);
-                    Grid.SetColumn(SettingsAboutColumn, 0);
-                    Grid.SetColumnSpan(SettingsAboutColumn, 2);
                 }
             }
 
@@ -839,6 +863,9 @@ namespace Skrib
                 ApplySettingsControlLayout(ThemeComboBox, stackComboBoxes);
                 ApplySettingsControlLayout(BackdropComboBox, stackComboBoxes);
                 ApplySettingsControlLayout(LangButton, stackComboBoxes);
+                ApplySettingsControlLayout(SyntaxThemeComboBox, stackComboBoxes);
+                ApplySettingsControlLayout(SyntaxLanguageComboBox, stackComboBoxes);
+                ApplySettingsControlLayout(SyntaxIgnoredBox, stackComboBoxes);
             }
 
             if (!stackComboBoxes)
@@ -853,6 +880,9 @@ namespace Skrib
                     _settingsComboWidth = comboWidth;
                     BackdropComboBox.Width = comboWidth;
                     LangButton.Width = comboWidth;
+                    SyntaxThemeComboBox.Width = comboWidth;
+                    SyntaxLanguageComboBox.Width = comboWidth;
+                    SyntaxIgnoredBox.Width = comboWidth;
                 }
             }
         }
@@ -944,6 +974,7 @@ namespace Skrib
             {
                 Debug.Write($"Error applying editor bg after theme change: {ex.Message}");
             }
+            RefreshSyntaxHighlighting();
         }
 
         private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1034,6 +1065,16 @@ namespace Skrib
             return UiStrings.Get(_currentLang, id);
         }
 
+        // Name of the active language, in the active language, shown in the button and popup.
+        private string GetActiveLanguageLabel()
+        {
+            return S(_currentLang == LanguageHelper.English ? "settings.lang.en"
+                : _currentLang == LanguageHelper.Spanish ? "settings.lang.es"
+                : _currentLang == LanguageHelper.German ? "settings.lang.de"
+                : _currentLang == LanguageHelper.Portuguese ? "settings.lang.pt"
+                : "settings.lang.fr");
+        }
+
         private void ApplySavedLanguage()
         {
             var mode = LoadLanguage();
@@ -1088,6 +1129,7 @@ namespace Skrib
                 LanguageDialog.CloseButtonText = S("dialog.close");
                 LanguageDialogTitle.Text = S("settings.language.title");
                 LanguageDialogDesc.Text = S("settings.language.desc");
+                LanguageDialogCurrentText.Text = string.Format(S("settings.language.current"), GetActiveLanguageLabel());
                 SyncLanguageSelection(LoadLanguage());
                 await LanguageDialog.ShowAsync();
             }
@@ -1165,7 +1207,6 @@ namespace Skrib
             MenuSaveAs.Text = S("menu.saveAs");
             MenuRestoreBackup.Text = S("menu.restoreBackup");
             MenuCloseTab.Text = S("menu.closeTab");
-            MenuExit.Text = S("menu.exit");
             ToolTipService.SetToolTip(NewTabButton, S("tab.new"));
             AutomationProperties.SetName(NewTabButton, S("tab.new"));
 
@@ -1248,11 +1289,7 @@ namespace Skrib
             LangSystemComboText.Text = S("settings.lang.system");
             SyncLanguageSelection(mode);
             LangButtonText.Text = S("settings.language.change");
-            LangButtonActiveText.Text = S(_currentLang == LanguageHelper.English ? "settings.lang.en"
-                : _currentLang == LanguageHelper.Spanish ? "settings.lang.es"
-                : _currentLang == LanguageHelper.German ? "settings.lang.de"
-                : _currentLang == LanguageHelper.Portuguese ? "settings.lang.pt"
-                : "settings.lang.fr");
+            LanguageDialogCurrentText.Text = string.Format(S("settings.language.current"), GetActiveLanguageLabel());
             AutomationProperties.SetName(LangButton, S("settings.language.change"));
             AutomationProperties.SetName(LangFrOption, S("settings.lang.fr"));
             AutomationProperties.SetName(LangEsOption, S("settings.lang.es"));
@@ -1271,6 +1308,27 @@ namespace Skrib
             AutomationProperties.SetName(WordWrapToggle, S("settings.wordWrap.title"));
             AutomationProperties.SetName(SpellCheckToggle, S("settings.spellCheck.title"));
             AutomationProperties.SetName(EditorBgToggle, S("settings.editorBg.title"));
+            SectionSyntaxTitle.Text = S("syntax.section");
+            SyntaxEnabledTitle.Text = S("syntax.enabled.title");
+            SyntaxEnabledDesc.Text = S("syntax.enabled.desc");
+            SyntaxThemeTitle.Text = S("syntax.theme.title");
+            SyntaxThemeDesc.Text = S("syntax.theme.desc");
+            SyntaxThemeSoftText.Text = S("syntax.theme.soft");
+            SyntaxThemeVividText.Text = S("syntax.theme.vivid");
+            SyntaxThemeMonoText.Text = S("syntax.theme.mono");
+            SyntaxAutoTitle.Text = S("syntax.auto.title");
+            SyntaxAutoDesc.Text = S("syntax.auto.desc");
+            SyntaxLanguageTitle.Text = S("syntax.language.title");
+            SyntaxLanguageDesc.Text = S("syntax.language.desc");
+            SyntaxIgnoredTitle.Text = S("syntax.ignored.title");
+            SyntaxIgnoredDesc.Text = S("syntax.ignored.desc");
+            SyntaxIgnoredBox.PlaceholderText = S("syntax.ignored.placeholder");
+            AutomationProperties.SetName(SyntaxToggle, S("syntax.enabled.title"));
+            AutomationProperties.SetName(SyntaxAutoDetectToggle, S("syntax.auto.title"));
+            AutomationProperties.SetName(SyntaxThemeComboBox, S("syntax.theme.title"));
+            AutomationProperties.SetName(SyntaxLanguageComboBox, S("syntax.language.title"));
+            AutomationProperties.SetName(SyntaxIgnoredBox, S("syntax.ignored.title"));
+            UpdateSyntaxLanguageItems();
 
             // The editor welcome message is only visible while the document is empty.
             Editor.PlaceholderText = S("editor.placeholder");
@@ -1296,6 +1354,7 @@ namespace Skrib
             UpdateWordWrapState();
             UpdateSpellCheckState();
             UpdateEditorBgState();
+            UpdateSyntaxStateTexts();
             UpdateMarkdownViewState();
             UpdateFormatText();
             ToolTipService.SetToolTip(FormatButton, S("format.title"));
@@ -1323,6 +1382,7 @@ namespace Skrib
             {
                 RefreshCommandPalette();
             }
+            RefreshSyntaxHighlighting();
         }
 
         #endregion
@@ -1354,6 +1414,7 @@ namespace Skrib
             try { ApplicationData.Current.LocalSettings.Values["WordWrap"] = WordWrapToggle.IsOn; }
             catch (Exception ex) { Debug.Write($"Error saving word wrap setting: {ex.Message}"); }
             UpdateWordWrapState();
+            RefreshSyntaxHighlighting();
         }
 
         // Keeps the toggle state label in sync (fixed-width label so the toggle never shifts).
@@ -1443,10 +1504,12 @@ namespace Skrib
                 "TextControlBackgroundFocused",
                 "TextControlBackgroundDisabled"
             };
-            if (transparent)
+            // While highlighting is on, the TextBox itself has no background: the colored
+            // layer behind it paints the editor background, so its colors show through.
+            bool editorTransparent = transparent || _syntaxLayerActive;
+            if (editorTransparent)
             {
                 Editor.Background = bg;
-                MarkdownPreviewHost.Background = bg;
                 foreach (var key in keys)
                 {
                     Editor.Resources[key] = bg;
@@ -1458,11 +1521,7 @@ namespace Skrib
             {
                 // Explicit opaque brush for the current theme (no ClearValue: the final
                 // background must not depend on default style resolution).
-                var opaqueBrush = GetOpaqueTextBrush();
-                Editor.Background = opaqueBrush;
-                // Restore the opaque brush matching Editor.Resources (#FFFFFF light / #202020 dark).
-                // Application.Current.Resources does NOT contain our local overrides, so resolve by theme.
-                MarkdownPreviewHost.Background = opaqueBrush;
+                Editor.Background = GetOpaqueTextBrush();
                 foreach (var key in keys)
                 {
                     Editor.Resources.Remove(key);
@@ -1470,6 +1529,14 @@ namespace Skrib
                     RestoreEditorThemeBrush("Dark", key);
                 }
             }
+            // The plain editor foreground follows the theme explicitly: it must stay
+            // readable after the highlighting layer hid it and then handed the text back.
+            if (!_syntaxForegroundHidden)
+            {
+                Editor.Foreground = GetEditorTextBrush();
+            }
+            // The Markdown preview keeps following the user's background setting only.
+            MarkdownPreviewHost.Background = transparent ? bg : GetOpaqueTextBrush();
             if (save)
             {
                 try { ApplicationData.Current.LocalSettings.Values["EditorTransparent"] = transparent; }
@@ -1482,6 +1549,11 @@ namespace Skrib
             Editor.RequestedTheme = currentTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
             Editor.RequestedTheme = currentTheme;
             UpdateEditorBgState();
+            if (_syntaxLayerActive)
+            {
+                _syntaxBackdropKey = string.Empty;
+                UpdateSyntaxBackdrop();
+            }
         }
 
         // Opaque editor background colors. MUST stay in sync with the Editor TextBox
@@ -1495,6 +1567,13 @@ namespace Skrib
         private Microsoft.UI.Xaml.Media.Brush GetOpaqueTextBrush()
         {
             return new SolidColorBrush(GetOpaqueEditorColor());
+        }
+
+        // Foreground of the plain editor (highlighting off): white on the dark editor,
+        // black on the light one.
+        private Brush GetEditorTextBrush()
+        {
+            return new SolidColorBrush(IsEditorDark() ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black);
         }
 
         // The opaque editor background color for the current theme.
@@ -1698,6 +1777,7 @@ namespace Skrib
             }
             UpdateTitle();
             UpdateCaretInfo();
+            RefreshSyntaxHighlighting();
         }
 
         // The document is modified when its text or its save format differs from what was last
@@ -1769,6 +1849,7 @@ namespace Skrib
             // but still replaces the text, and the line-start and match caches must follow.
             _lineStartsValid = false;
             _cachedMatches = null;
+            RefreshSyntaxHighlighting();
             if (_suppressDirty)
             {
                 return;
@@ -1796,6 +1877,7 @@ namespace Skrib
 
         private void Editor_SelectionChanged(object sender, RoutedEventArgs e)
         {
+            UpdateSyntaxSelectionHighlight();
             QueueUiRefresh();
         }
 
@@ -2192,6 +2274,7 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 return true;
             }
             _currentFile = file;
+            RefreshSyntaxHighlighting();
             RememberSession(FindRecentToken(file.Path), file.Path);
             // A save is not an external change: re-subscribe without reporting it.
             WatchCurrentFile();
@@ -2856,27 +2939,43 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
         // GitHub issue: label "bug" or "enhancement", plus the app and Windows versions.
         private async void IssueButton_Click(object sender, RoutedEventArgs e)
         {
-            if (this.Content?.XamlRoot == null) return;
-
+            if (this.Content?.XamlRoot == null || _issueDialogOpen) return;
+            _issueDialogOpen = true;
             try
             {
-                var dialog = new ContentDialog
+                IssueDialog.XamlRoot = this.Content.XamlRoot;
+                // A ContentDialog follows the application theme, not the window's.
+                IssueDialog.RequestedTheme = LoadTheme();
+                IssueDialog.CloseButtonText = S("dialog.close");
+                IssueDialogTitle.Text = S("about.issue.chooseTitle");
+                IssueBugTitle.Text = S("about.issue.bug");
+                IssueBugDesc.Text = S("about.issue.bug.desc");
+                IssueIdeaTitle.Text = S("about.issue.idea");
+                IssueIdeaDesc.Text = S("about.issue.idea.desc");
+                double width = RootGrid.ActualWidth;
+                if (!double.IsNaN(width) && width > 0)
                 {
-                    Title = S("about.issue.chooseTitle"),
-                    Content = S("about.issue.chooseBody"),
-                    PrimaryButtonText = S("about.issue.bug"),
-                    SecondaryButtonText = S("about.issue.idea"),
-                    CloseButtonText = S("dialog.cancel"),
-                    DefaultButton = ContentDialogButton.Primary,
-                    RequestedTheme = LoadTheme(),
-                    XamlRoot = this.Content.XamlRoot,
-                };
-                var result = await dialog.ShowAsync();
-                if (result == ContentDialogResult.None) return;
+                    IssueDialogRoot.Width = Math.Clamp(width - 96, 240, 400);
+                }
+                await IssueDialog.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.Write($"Error showing the issue dialog: {ex.Message}");
+            }
+            finally
+            {
+                _issueDialogOpen = false;
+            }
+        }
 
-                var kind = result == ContentDialogResult.Secondary
-                    ? IssueLink.IssueKind.Idea
-                    : IssueLink.IssueKind.Bug;
+        private async void IssueKind_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button button || button.Tag is not string tag) return;
+            IssueDialog.Hide();
+            try
+            {
+                var kind = tag == "idea" ? IssueLink.IssueKind.Idea : IssueLink.IssueKind.Bug;
                 var url = IssueLink.BuildUrl(GetVersionString(), Environment.OSVersion.VersionString, kind);
                 await Launcher.LaunchUriAsync(new Uri(url));
             }
@@ -2924,23 +3023,6 @@ catch (Exception ex) { Debug.Write($"Error initializing file picker: {ex.Message
                 Debug.Write($"Error reading assembly version: {ex.Message}");
             }
             return "1.0.0.0";
-        }
-
-        private void Exit_Click(object sender, RoutedEventArgs e)
-        {
-            _ = ExitAsync();
-        }
-
-        private async Task ExitAsync()
-        {
-            if (!await ConfirmCloseAllTabsAsync()) return;
-            // The user already answered the save prompt: don't let the exit re-run it.
-            _closeConfirmed = true;
-            // Application.Exit raises no Closing event: record the geometry and the caret here
-            // as well.
-            SaveWindowPlacement();
-            SaveSessionPosition();
-            Application.Current.Exit();
         }
 
         private void Undo_Click(object sender, RoutedEventArgs e)

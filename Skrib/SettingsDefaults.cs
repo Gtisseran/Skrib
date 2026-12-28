@@ -25,4 +25,7 @@ public static class SettingsDefaults
     /// underline technical words, names and links without being asked to.
     /// </summary>
     public const bool SpellCheck = false;
+
+    /// <summary>Syntax highlighting is on first launch; plain text files stay uncolored.</summary>
+    public const bool SyntaxHighlighting = true;
 }

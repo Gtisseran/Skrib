@@ -11,6 +11,72 @@
 
 
     <Grid x:Name="RootGrid" KeyDown="RootGrid_KeyDown" PreviewKeyDown="RootGrid_PreviewKeyDown">
+        <Grid.Resources>
+            <!--
+                Minimal scrollbar for the popups. It follows the WinUI ScrollBar template
+                contract (the control positions the thumb through the LargeDecrease / Thumb /
+                LargeIncrease rows) with a thin rounded thumb, no track, no arrow buttons and
+                no expand animation, so a popup keeps a clean look instead of showing the
+                default Windows scrollbar over its rounded edges.
+            -->
+            <ControlTemplate x:Key="PopupScrollBarThumbTemplate" TargetType="Thumb">
+                <Rectangle Fill="{TemplateBinding Background}" RadiusX="3" RadiusY="3" />
+            </ControlTemplate>
+            <Style x:Key="PopupMinimalScrollBarStyle" TargetType="ScrollBar">
+                <Setter Property="MinWidth" Value="8" />
+                <Setter Property="MinHeight" Value="8" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Grid x:Name="Root">
+                                <Grid.Resources>
+                                    <ControlTemplate x:Key="PopupScrollBarRepeatButtonTemplate" TargetType="RepeatButton">
+                                        <Grid Background="Transparent" />
+                                    </ControlTemplate>
+                                </Grid.Resources>
+                                <Grid x:Name="HorizontalRoot" Background="Transparent" IsHitTestVisible="False" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Fill="Transparent" Opacity="0" />
+                                    <RepeatButton x:Name="HorizontalLargeDecrease" Grid.Column="0" Width="0" Opacity="0" IsTabStop="False" Interval="50" AllowFocusOnInteraction="False" Template="{StaticResource PopupScrollBarRepeatButtonTemplate}" />
+                                    <Thumb x:Name="HorizontalThumb" Grid.Column="1" Opacity="1" Height="6" MinWidth="30" Background="{ThemeResource ScrollBarThumbBackground}" CornerRadius="3" Template="{StaticResource PopupScrollBarThumbTemplate}">
+                                        <Thumb.RenderTransform>
+                                            <TranslateTransform x:Name="HorizontalThumbTransform" Y="1" />
+                                        </Thumb.RenderTransform>
+                                    </Thumb>
+                                    <RepeatButton x:Name="HorizontalLargeIncrease" Grid.Column="2" Opacity="0" IsTabStop="False" Interval="50" AllowFocusOnInteraction="False" Template="{StaticResource PopupScrollBarRepeatButtonTemplate}" />
+                                </Grid>
+                                <Grid x:Name="VerticalRoot" Background="Transparent" IsHitTestVisible="False">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Rectangle x:Name="VerticalTrackRect" Grid.RowSpan="3" Fill="Transparent" Opacity="0" />
+                                    <RepeatButton x:Name="VerticalLargeDecrease" Grid.Row="0" Height="0" Opacity="0" IsTabStop="False" Interval="50" AllowFocusOnInteraction="False" Template="{StaticResource PopupScrollBarRepeatButtonTemplate}" />
+                                    <Thumb x:Name="VerticalThumb" Grid.Row="1" Opacity="1" Width="6" MinHeight="30" Background="{ThemeResource ScrollBarThumbBackground}" CornerRadius="3" RenderTransformOrigin="1,0.5" Template="{StaticResource PopupScrollBarThumbTemplate}">
+                                        <Thumb.RenderTransform>
+                                            <TranslateTransform x:Name="VerticalThumbTransform" X="1" />
+                                        </Thumb.RenderTransform>
+                                    </Thumb>
+                                    <RepeatButton x:Name="VerticalLargeIncrease" Grid.Row="2" Opacity="0" IsTabStop="False" Interval="50" AllowFocusOnInteraction="False" Template="{StaticResource PopupScrollBarRepeatButtonTemplate}" />
+                                </Grid>
+                                <Grid x:Name="HorizontalPanningRoot" MinWidth="24" Visibility="Collapsed" Opacity="0">
+                                    <Border x:Name="HorizontalPanningThumb" VerticalAlignment="Bottom" HorizontalAlignment="Left" Background="{ThemeResource ScrollBarPanningThumbBackground}" Height="2" MinWidth="32" Margin="0,2,0,2" />
+                                </Grid>
+                                <Grid x:Name="VerticalPanningRoot" MinHeight="24" Visibility="Collapsed" Opacity="0">
+                                    <Border x:Name="VerticalPanningThumb" VerticalAlignment="Top" HorizontalAlignment="Right" Background="{ThemeResource ScrollBarPanningThumbBackground}" Width="2" MinHeight="32" Margin="2,0" />
+                                </Grid>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -120,11 +186,6 @@
                             <MenuFlyoutItem.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="W" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutItem x:Name="MenuExit" Text="Quitter" Click="Exit_Click">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE711;" />
-                            </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                     </MenuBarItem>
                     <MenuBarItem x:Name="MenuEdit" Title="Édition">
@@ -454,6 +515,28 @@
                 </Grid>
             </Border>
 
+            <!--
+                Syntax highlighting layer: a colored copy of the editor text shown behind the
+                TextBox, whose own glyphs become transparent while highlighting is on (the
+                caret is drawn by the system with pixel inversion and stays visible).
+            -->
+            <Grid x:Name="SyntaxLayerHost" Grid.Row="3"
+                  IsHitTestVisible="False"
+                  Visibility="Collapsed"
+                  SizeChanged="SyntaxLayerHost_SizeChanged">
+                <!-- The StackPanel measures the text with unbounded height: a Grid would clamp
+                     the layout height to the viewport and the lines below would never draw. -->
+                <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <RichTextBlock x:Name="SyntaxLayerText"
+                                   IsTextSelectionEnabled="False"
+                                   TextWrapping="Wrap"
+                                   FontFamily="Consolas"
+                                   FontSize="14"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Top" />
+                </StackPanel>
+            </Grid>
+
             <TextBox x:Name="Editor" Grid.Row="3" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="14" PlaceholderText="Commencez à écrire…" TextChanged="Editor_TextChanged" SelectionChanged="Editor_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.HorizontalScrollMode="Enabled">
                 <TextBox.Resources>
                     <!-- Opaque editor background colors: keep in sync with the
@@ -578,27 +661,29 @@
             </Grid>
 
             <!-- Content: responsive (side-by-side when wide, stacked when narrow). -->
-            <ScrollViewer Grid.Row="1"
-                          VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled"
-                          HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                <!-- Same 20 px side padding as the header above, inside the shared frame. -->
-                <Grid Padding="20,0,20,28">
-                <Grid x:Name="SettingsContentGrid"
-                      HorizontalAlignment="Stretch"
-                      ColumnSpacing="24"
-                      RowSpacing="0"
-                      Loaded="SettingsContentGrid_Loaded"
-                      SizeChanged="SettingsContentGrid_SizeChanged">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition x:Name="AboutColumn" Width="320" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+            <Grid x:Name="SettingsBody"
+                  Grid.Row="1"
+                  Loaded="SettingsBody_Loaded"
+                  SizeChanged="SettingsBody_SizeChanged">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="AboutColumn" Width="320" />
+                </Grid.ColumnDefinitions>
 
-                    <StackPanel x:Name="SettingsMainColumn" Grid.Column="0" Grid.Row="0" HorizontalAlignment="Stretch" Spacing="24">
+                <!-- Main column: the only scrollable part. Same 20 px left padding as the header above. -->
+                <ScrollViewer Grid.Column="0"
+                              VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled"
+                              HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                    <Grid x:Name="SettingsContentPadding" Padding="20,0,24,28">
+                        <Grid x:Name="SettingsContentGrid"
+                              HorizontalAlignment="Stretch"
+                              RowSpacing="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel x:Name="SettingsMainColumn" Grid.Row="0" HorizontalAlignment="Stretch" Spacing="24">
 
                         <!-- Appearance -->
                         <StackPanel Spacing="8" HorizontalAlignment="Stretch">
@@ -753,10 +838,7 @@
                                             HorizontalContentAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                             <FontIcon Glyph="&#xE775;" FontSize="16" VerticalAlignment="Center" />
-                                            <StackPanel VerticalAlignment="Center" Spacing="1">
-                                                <TextBlock x:Name="LangButtonText" Text="Changer de langue" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                                <TextBlock x:Name="LangButtonActiveText" Text="Français (FR)" FontSize="11" Opacity="0.8" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                            </StackPanel>
+                                            <TextBlock x:Name="LangButtonText" Text="Changer de langue" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                         </StackPanel>
                                     </Button>
                                 </Grid>
@@ -898,10 +980,180 @@
                             </Border>
                         </StackPanel>
 
-                    </StackPanel>
+                        <!-- Syntax highlighting -->
+                        <StackPanel Spacing="8" HorizontalAlignment="Stretch">
+                            <TextBlock x:Name="SectionSyntaxTitle" Text="Coloration syntaxique" FontSize="14" FontWeight="SemiBold" Margin="4,0,0,4" />
 
-                    <!-- Right about panel, like Windows Notepad (moves below when narrow) -->
-                    <StackPanel x:Name="SettingsAboutColumn" Grid.Column="1" Grid.Row="0" Spacing="8" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                            <!-- Master switch -->
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    MinHeight="76"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="16" VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE943;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="SyntaxEnabledTitle" Text="Coloration syntaxique" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock x:Name="SyntaxEnabledDesc" Text="Colorer le code et les fichiers structurés selon leur langage" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="2" x:Name="SyntaxToggle"
+                                          IsOn="True"
+                                          Toggled="SyntaxToggle_Toggled"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,4,0"
+                                          MinWidth="0"
+                                          OnContent="" OffContent="" />
+                                </Grid>
+                            </Border>
+
+                            <!-- Options, disabled with the master switch. Keeping them in one compact
+                                 card avoids five nearly identical rows while still showing everything
+                                 that can be adjusted. -->
+                            <Border x:Name="SyntaxDetailsCard"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <!-- Color theme -->
+                                    <Grid ColumnSpacing="16" Padding="16,12" VerticalAlignment="Center">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="0" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock x:Name="SyntaxThemeTitle" Text="Thème de couleurs" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock x:Name="SyntaxThemeDesc" Text="Couleurs utilisées pour la coloration" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="2" x:Name="SyntaxThemeComboBox"
+                                                  SelectionChanged="SyntaxThemeComboBox_SelectionChanged"
+                                                  Width="240"
+                                                  HorizontalAlignment="Right"
+                                                  VerticalAlignment="Center">
+                                            <ComboBoxItem Tag="Soft">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                    <FontIcon Glyph="&#xE790;" FontSize="16" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="SyntaxThemeSoftText" Text="Doux" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                </StackPanel>
+                                            </ComboBoxItem>
+                                            <ComboBoxItem Tag="Vivid">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                    <FontIcon Glyph="&#xE793;" FontSize="16" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="SyntaxThemeVividText" Text="Contrasté" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                </StackPanel>
+                                            </ComboBoxItem>
+                                            <ComboBoxItem Tag="Mono">
+                                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                    <FontIcon Glyph="&#xE738;" FontSize="16" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="SyntaxThemeMonoText" Text="Monochrome" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                </StackPanel>
+                                            </ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Border Height="1" Margin="16,0" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                                    <!-- Automatic detection -->
+                                    <Grid ColumnSpacing="16" Padding="16,12" VerticalAlignment="Center">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="0" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock x:Name="SyntaxAutoTitle" Text="Détecter le langage automatiquement" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock x:Name="SyntaxAutoDesc" Text="Utiliser l'extension du fichier pour choisir le langage" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="2" x:Name="SyntaxAutoDetectToggle"
+                                              IsOn="True"
+                                              Toggled="SyntaxAutoDetectToggle_Toggled"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,4,0"
+                                              MinWidth="0"
+                                              OnContent="" OffContent="" />
+                                    </Grid>
+                                    <Border Height="1" Margin="16,0" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                                    <!-- Manual language -->
+                                    <Grid ColumnSpacing="16" Padding="16,12" VerticalAlignment="Center">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="0" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock x:Name="SyntaxLanguageTitle" Text="Langage" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock x:Name="SyntaxLanguageDesc" Text="Langage utilisé quand la détection automatique est désactivée, ou pour les fichiers sans extension" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="2" x:Name="SyntaxLanguageComboBox"
+                                                  SelectionChanged="SyntaxLanguageComboBox_SelectionChanged"
+                                                  Width="240"
+                                                  HorizontalAlignment="Right"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                    <Border Height="1" Margin="16,0" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                                    <!-- Files left plain -->
+                                    <Grid ColumnSpacing="16" Padding="16,12" VerticalAlignment="Center">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="0" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock x:Name="SyntaxIgnoredTitle" Text="Fichiers sans coloration" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock x:Name="SyntaxIgnoredDesc" Text="Extensions à laisser en texte brut, séparées par des virgules" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBox Grid.Column="2" x:Name="SyntaxIgnoredBox"
+                                                 PlaceholderText=".txt, .log"
+                                                 Width="240"
+                                                 HorizontalAlignment="Right"
+                                                 VerticalAlignment="Center"
+                                                 TextChanged="SyntaxIgnoredBox_TextChanged" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                            </StackPanel>
+                            <Grid x:Name="SettingsAboutFlowHost" Grid.Row="1" Grid.Column="0" />
+                        </Grid>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Right about panel, like Windows Notepad: fixed beside the scroller when wide,
+                     moved into the flow below the main column when narrow. -->
+                <Grid x:Name="SettingsAboutFixedHost" Grid.Column="1" Padding="0,0,20,0" VerticalAlignment="Top">
+                    <StackPanel x:Name="SettingsAboutColumn" Spacing="8" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                     <TextBlock x:Name="SectionAboutTitle" Text="À propos de cette application" FontSize="14" FontWeight="SemiBold" Margin="4,0,0,4" TextWrapping="Wrap" />
 
                     <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -964,10 +1216,8 @@
                         </Button>
                     </Grid>
                     </StackPanel>
-
                 </Grid>
-                </Grid>
-            </ScrollViewer>
+            </Grid>
             </Grid>
         </Grid>
 
@@ -977,10 +1227,18 @@
             MainWindow.CommandPalette.cs from the same handlers as the menus.
         -->
         <Grid x:Name="CommandPaletteOverlay"
-              Grid.Row="1"
+              Grid.Row="0"
+              Grid.RowSpan="2"
               Canvas.ZIndex="100"
               Visibility="Collapsed"
               Tapped="CommandPaletteOverlay_Tapped">
+            <Grid.Resources>
+                <!-- The thumb sits a couple of pixels inside the panel so it never
+                     touches the rounded border. -->
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource PopupMinimalScrollBarStyle}">
+                    <Setter Property="Margin" Value="0,4,2,10" />
+                </Style>
+            </Grid.Resources>
             <Grid.Background>
                 <!-- A translucent black veil reads correctly over both themes. -->
                 <SolidColorBrush Color="#59000000" />
@@ -1009,14 +1267,45 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBox x:Name="CommandPaletteSearch"
-                             Grid.Row="0"
-                             Margin="8,8,8,4"
-                             FontSize="15"
-                             BorderThickness="0"
-                             Background="Transparent"
-                             TextChanged="CommandPaletteSearch_TextChanged"
-                             PreviewKeyDown="CommandPaletteSearch_PreviewKeyDown" />
+                    <!-- Search field: the same rounded, subtly filled card as the settings
+                         page, with the magnifier inside so the palette reads as one piece. -->
+                    <Border Grid.Row="0"
+                            Margin="8,8,8,6"
+                            CornerRadius="6"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1">
+                        <Border.Resources>
+                            <!-- The TextBox template draws its own border, underline and accent
+                                 underline on focus; the rounded card above already frames the field. -->
+                            <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        </Border.Resources>
+                        <Grid ColumnSpacing="8" Padding="10,0,10,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Grid.Column="0" Glyph="&#xE721;" FontSize="14"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                      VerticalAlignment="Center" />
+                            <TextBox x:Name="CommandPaletteSearch"
+                                     Grid.Column="1"
+                                     FontSize="15"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     UseSystemFocusVisuals="False"
+                                     Padding="0,8,0,8"
+                                     TextChanged="CommandPaletteSearch_TextChanged"
+                                     PreviewKeyDown="CommandPaletteSearch_PreviewKeyDown" />
+                        </Grid>
+                    </Border>
                     <Border Grid.Row="1" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                     <Grid Grid.Row="2" MinHeight="80">
                         <ListView x:Name="CommandPaletteList"
@@ -1024,15 +1313,43 @@
                                   IsItemClickEnabled="True"
                                   ItemClick="CommandPaletteList_ItemClick"
                                   SelectionChanged="CommandPaletteList_SelectionChanged"
-                                  MaxHeight="360"
-                                  Padding="4,0,4,8"
+                                  MaxHeight="352"
+                                  Padding="6,4,6,6"
                                   ScrollViewer.VerticalScrollBarVisibility="Auto"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
                                     <Setter Property="MinHeight" Value="36" />
-                                    <Setter Property="Padding" Value="8,6" />
+                                    <Setter Property="Margin" Value="0,1" />
+                                    <Setter Property="Padding" Value="10,7" />
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <!-- Rounded hover/selection highlight, inset from the panel edge. -->
+                                            <ControlTemplate TargetType="ListViewItem">
+                                                <ListViewItemPresenter
+                                                    Content="{TemplateBinding Content}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                    ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                    ContentMargin="{TemplateBinding Padding}"
+                                                    CornerRadius="6"
+                                                    CheckMode="Inline"
+                                                    SelectionCheckMarkVisualEnabled="False"
+                                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                    PointerOverBackground="{ThemeResource ListViewItemBackgroundPointerOver}"
+                                                    PressedBackground="{ThemeResource ListViewItemBackgroundPressed}"
+                                                    SelectedBackground="{ThemeResource ListViewItemBackgroundSelected}"
+                                                    SelectedPointerOverBackground="{ThemeResource ListViewItemBackgroundSelectedPointerOver}"
+                                                    SelectedPressedBackground="{ThemeResource ListViewItemBackgroundSelectedPressed}"
+                                                    FocusBorderBrush="{ThemeResource ListViewItemFocusBorderBrush}"
+                                                    FocusSecondaryBorderBrush="{ThemeResource ListViewItemFocusSecondaryBorderBrush}"
+                                                    DragBackground="{ThemeResource ListViewItemDragBackground}"
+                                                    DragForeground="{ThemeResource ListViewItemDragForeground}" />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
                                 </Style>
                             </ListView.ItemContainerStyle>
                             <ListView.ItemTemplate>
@@ -1053,7 +1370,7 @@
                                 <GroupStyle>
                                     <GroupStyle.HeaderTemplate>
                                         <DataTemplate x:DataType="local:CommandPaletteGroup">
-                                            <TextBlock Text="{x:Bind Key}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="8,10,8,4" AutomationProperties.HeadingLevel="Level3" />
+                                            <TextBlock Text="{x:Bind Key}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="12,10,12,4" AutomationProperties.HeadingLevel="Level3" />
                                         </DataTemplate>
                                     </GroupStyle.HeaderTemplate>
                                 </GroupStyle>
@@ -1069,7 +1386,7 @@
                                    TextAlignment="Center"
                                    TextWrapping="Wrap" />
                     </Grid>
-                    <Border Grid.Row="3" Padding="12,6,12,8" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                    <Border Grid.Row="3" Padding="14,8,14,10" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
                         <TextBlock x:Name="CommandPaletteStatusText"
                                    FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -1081,6 +1398,84 @@
         </Grid>
 
         <!-- In-app page shown as a modal popup when the language button is clicked. -->
+        <!-- In-app page shown as a modal popup when the report button is clicked. -->
+        <ContentDialog x:Name="IssueDialog"
+                       CloseButtonText="Fermer"
+                       DefaultButton="Close">
+            <StackPanel x:Name="IssueDialogRoot" Width="400" Spacing="12">
+                                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE7BA;" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock x:Name="IssueDialogTitle"
+                                   Text="Que voulez-vous signaler ?"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel Spacing="8">
+                    <Button x:Name="IssueBugButton"
+                            Tag="bug"
+                            Click="IssueKind_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Padding="12"
+                            CornerRadius="8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE7BA;" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Name="IssueBugTitle" Text="Bug" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <TextBlock x:Name="IssueBugDesc" Text="Quelque chose ne fonctionne pas comme prévu" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="IssueIdeaButton"
+                            Tag="idea"
+                            Click="IssueKind_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Padding="12"
+                            CornerRadius="8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE82F;" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Name="IssueIdeaTitle" Text="Idée" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <TextBlock x:Name="IssueIdeaDesc" Text="Proposer une nouvelle fonctionnalité ou une amélioration" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </ContentDialog>
+
         <ContentDialog x:Name="LanguageDialog"
                        CloseButtonText="Fermer"
                        DefaultButton="Close">
@@ -1104,9 +1499,18 @@
                                    FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" />
+                        <TextBlock x:Name="LanguageDialogCurrentText"
+                                   Text="Langue actuelle : Français (FR)"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
                 <ScrollViewer x:Name="LanguageOptionsScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalScrollMode="Auto">
+                    <ScrollViewer.Resources>
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource PopupMinimalScrollBarStyle}" />
+                    </ScrollViewer.Resources>
                     <StackPanel Spacing="0">
                         <RadioButton Tag="fr" x:Name="LangFrOption" GroupName="AppLanguage" AutomationProperties.Name="Français (FR)" Checked="LangOption_Checked" MinWidth="0" MinHeight="32" HorizontalAlignment="Stretch" Padding="8,4">
                             <TextBlock x:Name="LangFrComboText" Text="Français (FR)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />

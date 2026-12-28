@@ -127,6 +127,7 @@ namespace Skrib
             {
                 UpdateSearchCount();
             }
+            RefreshSyntaxHighlighting();
         }
 
         // Shows the tab at <paramref name="index"/> without asking anything: unsaved work

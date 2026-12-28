@@ -48,6 +48,9 @@
     <Compile Include="..\Skrib\IssueLink.cs" Link="IssueLink.cs" />
     <Compile Include="..\Skrib\TabList.cs" Link="TabList.cs" />
     <Compile Include="..\Skrib\CommandPaletteModel.cs" Link="CommandPaletteModel.cs" />
+    <Compile Include="..\Skrib\SyntaxLanguage.cs" Link="SyntaxLanguage.cs" />
+    <Compile Include="..\Skrib\SyntaxTokenizer.cs" Link="SyntaxTokenizer.cs" />
+    <Compile Include="..\Skrib\SyntaxTheme.cs" Link="SyntaxTheme.cs" />
   </ItemGroup>
 
   <!-- Lets the translation coverage tests locate the sources they inspect. -->
