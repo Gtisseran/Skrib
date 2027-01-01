@@ -1,3 +1,5 @@
+using System;
+
 namespace Skrib;
 
 /// <summary>
@@ -14,9 +16,16 @@ public static class LanguageHelper
     public const string Spanish = "es";
     public const string German = "de";
     public const string Portuguese = "pt";
+    public const string Japanese = "ja";
+    public const string Korean = "ko";
+    public const string SimplifiedChinese = "zh-CN";
 
     /// <summary>Language tags the app can display.</summary>
-    public static readonly string[] Supported = { English, French, Spanish, German, Portuguese };
+    public static readonly string[] Supported =
+    {
+        English, French, Spanish, German, Portuguese,
+        Japanese, Korean, SimplifiedChinese
+    };
 
     public static bool IsSupported(string lang)
     {
@@ -46,13 +55,23 @@ public static class LanguageHelper
     public static string ResolveSystemLanguage(string cultureName)
     {
         if (string.IsNullOrEmpty(cultureName)) return English;
-        string tag = cultureName.Split('-')[0].ToLowerInvariant();
+        string[] parts = cultureName.Split('-');
+        string tag = parts[0].ToLowerInvariant();
         switch (tag)
         {
             case French: return French;
             case Spanish: return Spanish;
             case German: return German;
             case Portuguese: return Portuguese;
+            case Japanese: return Japanese;
+            case Korean: return Korean;
+            case "zh":
+                return parts.Length == 1
+                    || parts[1].Equals("CN", StringComparison.OrdinalIgnoreCase)
+                    || parts[1].Equals("SG", StringComparison.OrdinalIgnoreCase)
+                    || parts[1].Equals("Hans", StringComparison.OrdinalIgnoreCase)
+                    ? SimplifiedChinese
+                    : English;
             default: return English;
         }
     }

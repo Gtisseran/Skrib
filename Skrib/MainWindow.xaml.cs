@@ -1072,6 +1072,9 @@ namespace Skrib
                 : _currentLang == LanguageHelper.Spanish ? "settings.lang.es"
                 : _currentLang == LanguageHelper.German ? "settings.lang.de"
                 : _currentLang == LanguageHelper.Portuguese ? "settings.lang.pt"
+                : _currentLang == LanguageHelper.Japanese ? "settings.lang.ja"
+                : _currentLang == LanguageHelper.Korean ? "settings.lang.ko"
+                : _currentLang == LanguageHelper.SimplifiedChinese ? "settings.lang.zh-CN"
                 : "settings.lang.fr");
         }
 
@@ -1094,6 +1097,9 @@ namespace Skrib
                 LangEnOption.IsChecked = tag == LanguageHelper.English;
                 LangDeOption.IsChecked = tag == LanguageHelper.German;
                 LangPtOption.IsChecked = tag == LanguageHelper.Portuguese;
+                LangJaOption.IsChecked = tag == LanguageHelper.Japanese;
+                LangKoOption.IsChecked = tag == LanguageHelper.Korean;
+                LangZhCNOption.IsChecked = tag == LanguageHelper.SimplifiedChinese;
                 LangSystemOption.IsChecked = tag == LanguageHelper.SystemTag;
             }
             finally
@@ -1286,6 +1292,9 @@ namespace Skrib
             LangEnComboText.Text = S("settings.lang.en");
             LangDeComboText.Text = S("settings.lang.de");
             LangPtComboText.Text = S("settings.lang.pt");
+            LangJaComboText.Text = S("settings.lang.ja");
+            LangKoComboText.Text = S("settings.lang.ko");
+            LangZhCNComboText.Text = S("settings.lang.zh-CN");
             LangSystemComboText.Text = S("settings.lang.system");
             SyncLanguageSelection(mode);
             LangButtonText.Text = S("settings.language.change");
@@ -1296,6 +1305,9 @@ namespace Skrib
             AutomationProperties.SetName(LangEnOption, S("settings.lang.en"));
             AutomationProperties.SetName(LangDeOption, S("settings.lang.de"));
             AutomationProperties.SetName(LangPtOption, S("settings.lang.pt"));
+            AutomationProperties.SetName(LangJaOption, S("settings.lang.ja"));
+            AutomationProperties.SetName(LangKoOption, S("settings.lang.ko"));
+            AutomationProperties.SetName(LangZhCNOption, S("settings.lang.zh-CN"));
             AutomationProperties.SetName(LangSystemOption, S("settings.lang.system"));
 
             SectionEditorTitle.Text = S("settings.section.editor");

@@ -1527,6 +1527,15 @@
                         <RadioButton Tag="pt" x:Name="LangPtOption" GroupName="AppLanguage" AutomationProperties.Name="Português (BR)" Checked="LangOption_Checked" MinWidth="0" MinHeight="32" HorizontalAlignment="Stretch" Padding="8,4">
                             <TextBlock x:Name="LangPtComboText" Text="Português (BR)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                         </RadioButton>
+                        <RadioButton Tag="ja" x:Name="LangJaOption" GroupName="AppLanguage" AutomationProperties.Name="日本語 (JA)" Checked="LangOption_Checked" MinWidth="0" MinHeight="32" HorizontalAlignment="Stretch" Padding="8,4">
+                            <TextBlock x:Name="LangJaComboText" Text="日本語 (JA)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        </RadioButton>
+                        <RadioButton Tag="ko" x:Name="LangKoOption" GroupName="AppLanguage" AutomationProperties.Name="한국어 (KO)" Checked="LangOption_Checked" MinWidth="0" MinHeight="32" HorizontalAlignment="Stretch" Padding="8,4">
+                            <TextBlock x:Name="LangKoComboText" Text="한국어 (KO)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        </RadioButton>
+                        <RadioButton Tag="zh-CN" x:Name="LangZhCNOption" GroupName="AppLanguage" AutomationProperties.Name="简体中文 (ZH-CN)" Checked="LangOption_Checked" MinWidth="0" MinHeight="32" HorizontalAlignment="Stretch" Padding="8,4">
+                            <TextBlock x:Name="LangZhCNComboText" Text="简体中文 (ZH-CN)" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        </RadioButton>
                         <RadioButton Tag="System" x:Name="LangSystemOption" GroupName="AppLanguage" AutomationProperties.Name="Système" Checked="LangOption_Checked" MinWidth="0" MinHeight="32" HorizontalAlignment="Stretch" Padding="8,4">
                             <TextBlock x:Name="LangSystemComboText" Text="Système" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                         </RadioButton>

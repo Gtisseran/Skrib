@@ -5,9 +5,8 @@ namespace Skrib;
 
 /// <summary>
 /// All user-facing UI strings in one table, keyed by stable ids, with one translation per
-/// supported language. English is the source of truth; French, Spanish, German and Brazilian
-/// Portuguese follow the same order everywhere, so adding a language only means adding one
-/// column per entry.
+/// supported language. English is the source of truth; the European language columns and
+/// aligned CJK translation catalog follow the same order.
 /// Deliberately free of any WinUI dependency so coverage stays verifiable headlessly
 /// (same contract as LanguageHelper / SettingsDefaults).
 /// </summary>
@@ -101,6 +100,9 @@ public static class UiStrings
         new("settings.lang.en", "English (EN)", "Anglais (EN)", "Inglés (EN)", "Englisch (EN)", "Inglês (EN)"),
         new("settings.lang.de", "German (DE)", "Allemand (DE)", "Alemán (DE)", "Deutsch (DE)", "Alemão (DE)"),
         new("settings.lang.pt", "Portuguese (BR)", "Portugais (BR)", "Portugués (BR)", "Portugiesisch (BR)", "Português (BR)"),
+        new("settings.lang.ja", "Japanese (JA)", "Japonais (JA)", "Japonés (JA)", "Japanisch (JA)", "Japonês (JA)"),
+        new("settings.lang.ko", "Korean (KO)", "Coréen (KO)", "Coreano (KO)", "Koreanisch (KO)", "Coreano (KO)"),
+        new("settings.lang.zh-CN", "Chinese (Simplified)", "Chinois simplifié", "Chino simplificado", "Chinesisch (vereinfacht)", "Chinês simplificado"),
         new("settings.lang.system", "System", "Système", "Sistema", "System", "Sistema"),
         new("settings.language.change", "Change language", "Changer de langue", "Cambiar idioma", "Sprache ändern", "Alterar idioma"),
         new("settings.language.current", "Current language: {0}", "Langue actuelle : {0}", "Idioma actual: {0}", "Aktuelle Sprache: {0}", "Idioma atual: {0}"),
@@ -208,8 +210,8 @@ public static class UiStrings
     private static readonly Dictionary<string, Entry> ById = All.ToDictionary(entry => entry.Id);
 
     /// <summary>
-    /// Returns the translation matching the active language ("en"/"fr"/"es"/"de"/"pt"; unknown
-    /// languages fall back to French, the language the UI is authored in). An unknown id
+    /// Returns the translation matching the active language; unknown languages fall back to
+    /// French, the language the UI is authored in. An unknown id
     /// returns the id itself: visible in the UI, caught by the coverage tests in CI.
     /// </summary>
     public static string Get(string lang, string id)
@@ -221,6 +223,8 @@ public static class UiStrings
             LanguageHelper.Spanish => entry.Es,
             LanguageHelper.German => entry.De,
             LanguageHelper.Portuguese => entry.Pt,
+            LanguageHelper.Japanese or LanguageHelper.Korean or LanguageHelper.SimplifiedChinese
+                => CjkTranslations.Get(lang, id),
             _ => entry.Fr,
         };
     }

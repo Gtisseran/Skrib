@@ -38,12 +38,16 @@ public class TranslationCoverageTests
                 problems.Add($"Id en double : {entry.Id}");
             }
 
-            var values = new[] { entry.En, entry.Fr, entry.Es, entry.De, entry.Pt };
-            for (int i = 0; i < values.Length; i++)
+            foreach (var language in LanguageHelper.Supported)
             {
-                if (string.IsNullOrWhiteSpace(values[i]))
+                var translation = UiStrings.Get(language, entry.Id);
+                if (string.IsNullOrWhiteSpace(translation) || translation == entry.Id)
                 {
-                    problems.Add($"{entry.Id} : traduction {LanguageHelper.Supported[i]} vide");
+                    problems.Add($"{entry.Id} : traduction {language} vide ou absente");
+                }
+                else if (!Placeholders(entry.En).SequenceEqual(Placeholders(translation)))
+                {
+                    problems.Add($"{entry.Id} : variables de formatage différentes en {language}");
                 }
             }
         }
@@ -123,7 +127,7 @@ public class TranslationCoverageTests
     {
         var xaml = ReadSource(Path.Combine("Skrib", "MainWindow.xaml"));
         var missing = LanguageHelper.Supported
-            .Where(tag => !xaml.Contains($"x:Name=\"Lang{char.ToUpperInvariant(tag[0])}{tag[1..]}ComboText\"", StringComparison.Ordinal))
+            .Where(tag => !xaml.Contains($"x:Name=\"Lang{PickerName(tag)}ComboText\"", StringComparison.Ordinal))
             .ToList();
 
         Assert.True(missing.Count == 0,
@@ -134,14 +138,52 @@ public class TranslationCoverageTests
     public void EverySupportedLanguage_HasADisplayNameInThePicker()
     {
         var xaml = ReadSource(Path.Combine("Skrib", "MainWindow.xaml"));
-        // Brazilian Portuguese is offered with its region code (BR), not its language code.
+        // Portuguese and Simplified Chinese are offered with region codes.
         var missing = LanguageHelper.Supported
             .Where(tag => !xaml.Contains($"({RegionCode(tag)})", StringComparison.Ordinal))
             .ToList();
 
-                Assert.True(missing.Count == 0, "Nom affiché absent du sélecteur : " + string.Join(", ", missing));
+        Assert.True(missing.Count == 0,
+            "Nom affiché absent du sélecteur : " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void CjkTextAndLanguageOptions_WrapOrScrollWithoutClipping()
+    {
+        var xaml = ReadSource(Path.Combine("Skrib", "MainWindow.xaml"));
+        var editor = xaml.Split('\n')
+            .First(line => line.Contains("<TextBox x:Name=\"Editor\"", StringComparison.Ordinal));
+
+        Assert.Contains("TextWrapping=\"Wrap\"", editor, StringComparison.Ordinal);
+        Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Auto\"", editor, StringComparison.Ordinal);
+        Assert.Contains("VerticalScrollBarVisibility=\"Auto\" HorizontalScrollBarVisibility=\"Disabled\"",
+            xaml, StringComparison.Ordinal);
+
+        foreach (var tag in new[] { LanguageHelper.Japanese, LanguageHelper.Korean, LanguageHelper.SimplifiedChinese })
+        {
+            var labelName = PickerName(tag);
+            var label = xaml.Split('\n').First(line =>
+                line.Contains($"x:Name=\"Lang{labelName}ComboText\"", StringComparison.Ordinal));
+            Assert.Contains("TextTrimming=\"CharacterEllipsis\"", label, StringComparison.Ordinal);
+            Assert.Contains("TextWrapping=\"NoWrap\"", label, StringComparison.Ordinal);
+        }
     }
 
     private static string RegionCode(string tag) =>
-        tag == LanguageHelper.Portuguese ? "BR" : tag.ToUpperInvariant();
+        tag switch
+        {
+            LanguageHelper.Portuguese => "BR",
+            LanguageHelper.SimplifiedChinese => "ZH-CN",
+            _ => tag.ToUpperInvariant()
+        };
+
+    private static string PickerName(string tag) =>
+        tag == LanguageHelper.SimplifiedChinese
+            ? "ZhCN"
+            : char.ToUpperInvariant(tag[0]) + tag[1..];
+
+    private static IEnumerable<string> Placeholders(string value) =>
+        System.Text.RegularExpressions.Regex.Matches(value, @"\{\d+\}")
+            .Select(match => match.Value)
+            .OrderBy(placeholder => placeholder, StringComparer.Ordinal);
 }

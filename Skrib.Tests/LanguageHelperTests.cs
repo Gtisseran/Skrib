@@ -13,6 +13,9 @@ public class LanguageHelperTests
     [InlineData("es")]
     [InlineData("de")]
     [InlineData("pt")]
+    [InlineData("ja")]
+    [InlineData("ko")]
+    [InlineData("zh-CN")]
     public void NormalizeMode_KeepsSupportedTag(string tag)
     {
         Assert.Equal(tag, LanguageHelper.NormalizeMode(tag));
@@ -48,6 +51,9 @@ public class LanguageHelperTests
     [InlineData("es", true)]
     [InlineData("de", true)]
     [InlineData("pt", true)]
+    [InlineData("ja", true)]
+    [InlineData("ko", true)]
+    [InlineData("zh-CN", true)]
     [InlineData("de-DE", false)]
     [InlineData("pt-BR", false)]
     [InlineData("", false)]
@@ -105,11 +111,38 @@ public class LanguageHelperTests
 
     [Theory]
     [InlineData("zh-CN")]
+    [InlineData("zh-SG")]
+    [InlineData("zh")]
+    [InlineData("zh-Hans")]
     [InlineData("ja-JP")]
+    [InlineData("zh-TW")]
+    [InlineData("zh-HK")]
     [InlineData("it-IT")]
-    public void ResolveSystemLanguage_FallsBackToEnglish(string cultureName)
+    public void ResolveSystemLanguage_MapsCjkCulturesAndFallsBackForOthers(string cultureName)
     {
-        Assert.Equal(LanguageHelper.English, LanguageHelper.ResolveSystemLanguage(cultureName));
+        string expected = cultureName switch
+        {
+            "zh-CN" or "zh-SG" or "zh" or "zh-Hans" => LanguageHelper.SimplifiedChinese,
+            "ja-JP" => LanguageHelper.Japanese,
+            _ => LanguageHelper.English,
+        };
+        Assert.Equal(expected, LanguageHelper.ResolveSystemLanguage(cultureName));
+    }
+
+    [Theory]
+    [InlineData("ja")]
+    [InlineData("ja-JP")]
+    public void ResolveSystemLanguage_DetectsJapanese(string cultureName)
+    {
+        Assert.Equal(LanguageHelper.Japanese, LanguageHelper.ResolveSystemLanguage(cultureName));
+    }
+
+    [Theory]
+    [InlineData("ko")]
+    [InlineData("ko-KR")]
+    public void ResolveSystemLanguage_DetectsKorean(string cultureName)
+    {
+        Assert.Equal(LanguageHelper.Korean, LanguageHelper.ResolveSystemLanguage(cultureName));
     }
 
     [Theory]
@@ -124,7 +157,12 @@ public class LanguageHelperTests
     public void Supported_ExposesExactlyTheShippedLanguages()
     {
         Assert.Equal(
-            new[] { LanguageHelper.English, LanguageHelper.French, LanguageHelper.Spanish, LanguageHelper.German, LanguageHelper.Portuguese },
+            new[]
+            {
+                LanguageHelper.English, LanguageHelper.French, LanguageHelper.Spanish,
+                LanguageHelper.German, LanguageHelper.Portuguese, LanguageHelper.Japanese,
+                LanguageHelper.Korean, LanguageHelper.SimplifiedChinese
+            },
             LanguageHelper.Supported);
     }
 
@@ -135,5 +173,13 @@ public class LanguageHelperTests
         {
             Assert.Equal(tag, LanguageHelper.ResolveSystemLanguage(tag));
         }
+    }
+
+    [Fact]
+    public void SupportedLanguages_AreResolvedFromSystemCultureNames()
+    {
+        Assert.Equal(LanguageHelper.Japanese, LanguageHelper.ResolveSystemLanguage("ja-JP"));
+        Assert.Equal(LanguageHelper.Korean, LanguageHelper.ResolveSystemLanguage("ko-KR"));
+        Assert.Equal(LanguageHelper.SimplifiedChinese, LanguageHelper.ResolveSystemLanguage("zh-CN"));
     }
 }
