@@ -74,6 +74,16 @@ public class TextFileCodecTests
     }
 
     [Fact]
+    public void Decode_Utf32Boms_AreDetectedInsteadOfUtf16()
+    {
+        var le = TextFileCodec.Decode(new byte[] { 0xFF, 0xFE, 0x00, 0x00, 0x61, 0x00, 0x00, 0x00 });
+        var be = TextFileCodec.Decode(new byte[] { 0x00, 0x00, 0xFE, 0xFF, 0x00, 0x00, 0x00, 0x61 });
+
+        Assert.Equal(("a", TextFileEncoding.Utf32Le), le);
+        Assert.Equal(("a", TextFileEncoding.Utf32Be), be);
+    }
+
+    [Fact]
     public void Decode_PlainUtf8_IsUtf8WithoutBom()
     {
         const string text = "héllo — 文";
@@ -110,6 +120,8 @@ public class TextFileCodecTests
                      TextFileEncoding.Utf8Bom,
                      TextFileEncoding.Utf16Le,
                      TextFileEncoding.Utf16Be,
+                     TextFileEncoding.Utf32Le,
+                     TextFileEncoding.Utf32Be,
                  })
         {
             var (decoded, detected) = TextFileCodec.Decode(TextFileCodec.Encode(text, encoding, LineEnding.Lf));

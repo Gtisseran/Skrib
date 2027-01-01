@@ -1951,7 +1951,8 @@ namespace Skrib
                 foreach (var encoding in new[]
                 {
                     TextFileEncoding.Utf8NoBom, TextFileEncoding.Utf8Bom, TextFileEncoding.Utf16Le,
-                    TextFileEncoding.Utf16Be, TextFileEncoding.Ansi
+                    TextFileEncoding.Utf16Be, TextFileEncoding.Utf32Le, TextFileEncoding.Utf32Be,
+                    TextFileEncoding.Ansi
                 })
                 {
                     var item = new ToggleMenuFlyoutItem

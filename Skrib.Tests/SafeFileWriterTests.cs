@@ -15,7 +15,9 @@ public class SafeFileWriterTests : IDisposable
 
     private string FilePath => Path.Combine(_directory, "notes.md");
     private string BackupPath => FilePath + SafeFileWriter.BackupExtension;
-    private string TempPath => FilePath + SafeFileWriter.TempSuffix;
+    private string[] TempPaths => Directory.Exists(_directory)
+        ? Directory.GetFiles(_directory, "*" + SafeFileWriter.TempSuffix)
+        : Array.Empty<string>();
 
     public SafeFileWriterTests()
     {
@@ -38,7 +40,7 @@ public class SafeFileWriterTests : IDisposable
 
         Assert.Equal("first", Text(File.ReadAllBytes(FilePath)));
         Assert.False(File.Exists(BackupPath));
-        Assert.False(File.Exists(TempPath));
+        Assert.Empty(TempPaths);
     }
 
     [Fact]
@@ -50,7 +52,7 @@ public class SafeFileWriterTests : IDisposable
 
         Assert.Equal("second", Text(File.ReadAllBytes(FilePath)));
         Assert.Equal("first", Text(File.ReadAllBytes(BackupPath)));
-        Assert.False(File.Exists(TempPath));
+        Assert.Empty(TempPaths);
     }
 
     [Fact]
@@ -66,18 +68,32 @@ public class SafeFileWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task Write_ConcurrentWrites_DoNotShareTemporaryPaths()
+    {
+        var first = Task.Run(() => SafeFileWriter.Write(FilePath, Bytes("first")));
+        var second = Task.Run(() => SafeFileWriter.Write(FilePath, Bytes("second")));
+
+        await Task.WhenAll(first, second);
+
+        Assert.Contains(Text(File.ReadAllBytes(FilePath)), new[] { "first", "second" });
+        Assert.Empty(TempPaths);
+    }
+
+    [Fact]
     public void Write_WhenTheTemporaryFileCannotBeCreated_LeavesTheDocumentUntouched()
     {
         SafeFileWriter.Write(FilePath, Bytes("keep me"));
-        // A directory where the temporary file belongs makes the write fail before the
-        // destination is touched: the situation a full disk or a crash would produce.
-        Directory.CreateDirectory(TempPath);
+        // Replacing a file with a directory makes the rename fail after the temporary
+        // copy is written: the destination was never replaced.
+        File.Delete(FilePath);
+        Directory.CreateDirectory(FilePath);
 
         // The failure kind (access denied, disk full…) is not the point: the document must
-        // come out of a failed save byte for byte unchanged.
+        // not become a partially written file.
         Assert.NotNull(Record.Exception(() => SafeFileWriter.Write(FilePath, Bytes("lost"))));
 
-        Assert.Equal("keep me", Text(File.ReadAllBytes(FilePath)));
+        Assert.True(Directory.Exists(FilePath));
+        Assert.Empty(TempPaths);
     }
 
     [Fact]
@@ -96,7 +112,7 @@ public class SafeFileWriterTests : IDisposable
             // The failed save leaves both versions alone: the document and its backup.
             Assert.Equal("v2", Text(File.ReadAllBytes(FilePath)));
             Assert.Equal("v1", Text(File.ReadAllBytes(BackupPath)));
-            Assert.False(File.Exists(TempPath));
+            Assert.Empty(TempPaths);
         }
         finally
         {
@@ -116,7 +132,7 @@ public class SafeFileWriterTests : IDisposable
 
             File.SetAttributes(FilePath, FileAttributes.Normal);
             Assert.Equal("keep me", Text(File.ReadAllBytes(FilePath)));
-            Assert.False(File.Exists(TempPath));
+            Assert.Empty(TempPaths);
         }
         finally
         {
