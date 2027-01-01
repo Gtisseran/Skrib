@@ -1,6 +1,6 @@
 <div align="center">
 
-[English](../README.md) · [Français](README.fr.md) · **Español** · [Deutsch](README.de.md) · [Português (Brasil)](README.pt.md)
+[English](../README.md) · [Français](README.fr.md) · **Español** · [Deutsch](README.de.md) · [Português (Brasil)](README.pt.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md)
 
 <img src="ico.png" alt="Logotipo de Skrib" width="220" />
 

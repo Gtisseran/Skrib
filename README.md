@@ -1,6 +1,6 @@
 ﻿<div align="center">
 
-**English** · [Français](Docs/README.fr.md) · [Español](Docs/README.es.md) · [Deutsch](Docs/README.de.md) · [Português (Brasil)](Docs/README.pt.md)
+**English** · [Français](Docs/README.fr.md) · [Español](Docs/README.es.md) · [Deutsch](Docs/README.de.md) · [Português (Brasil)](Docs/README.pt.md) · [日本語](Docs/README.ja.md) · [한국어](Docs/README.ko.md) · [简体中文](Docs/README.zh-CN.md)
 
 <img src="Docs/ico.png" alt="Skrib logo" width="220" />
 
