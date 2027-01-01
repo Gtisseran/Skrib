@@ -26,7 +26,7 @@ Entwickelt mit WinUI 3 für Windows 10 und Windows 11.
 - Optionaler Zeilenumbruch und transparente Editorfläche
 - Helle, dunkle und Systemthemen
 - Mica- und Acryl-Hintergründe für das Fenster
-- Oberflächensprachen: Französisch, Englisch, Spanisch, Deutsch, brasilianisches Portugiesisch
+- Oberflächensprachen: Französisch, Englisch, Spanisch, Deutsch, brasilianisches Portugiesisch, Japanisch, Koreanisch und vereinfachtes Chinesisch
 - Link zum Bewerten im Microsoft Store
 
 ## 📸 Screenshots

@@ -26,7 +26,7 @@ Feito com WinUI 3 para Windows 10 e Windows 11.
 - Quebra automática de linha e transparência do editor opcionais
 - Temas claro, escuro e do sistema
 - Fundos de janela Mica e Acrílico
-- Idiomas da interface: francês, inglês, espanhol, alemão, português do Brasil
+- Idiomas da interface: francês, inglês, espanhol, alemão, português do Brasil, japonês, coreano e chinês simplificado
 - Link para avaliar no Microsoft Store
 
 ## 📸 Capturas de tela
