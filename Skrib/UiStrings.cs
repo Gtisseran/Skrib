@@ -72,7 +72,7 @@ public static class UiStrings
         new("search.replaceAll", "Replace all", "Tout remplacer", "Reemplazar todo", "Alle ersetzen", "Substituir tudo"),
         new("search.matches", "{0} of {1}", "{0} sur {1}", "{0} de {1}", "{0} von {1}", "{0} de {1}"),
         new("search.noMatches", "No matches", "Aucun résultat", "Sin resultados", "Keine Treffer", "Nenhuma correspondência"),
-        new("search.next", "Next (Enter)", "Suivant (Entrée)", "Siguiente (Entrar)", "Weiter (Eingabetaste)", "Próximo (Enter)"),
+        new("search.next", "Next (Enter)", "Suivant (Entrée)", "Siguiente (Enter)", "Weiter (Eingabetaste)", "Próximo (Enter)"),
         new("search.previous", "Previous", "Précédent", "Anterior", "Zurück", "Anterior"),
         new("search.close", "Close (Esc)", "Fermer (Échap)", "Cerrar (Esc)", "Schließen (Esc)", "Fechar (Esc)"),
         new("menu.view", "View", "Affichage", "Ver", "Ansicht", "Exibir"),
