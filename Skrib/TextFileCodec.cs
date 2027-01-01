@@ -5,7 +5,7 @@ using System.Text;
 namespace Skrib;
 
 /// <summary>Encodings the editor can open and write back unchanged.</summary>
-public enum TextFileEncoding { Utf8NoBom, Utf8Bom, Utf16Le, Utf16Be, Ansi }
+public enum TextFileEncoding { Utf8NoBom, Utf8Bom, Utf16Le, Utf16Be, Utf32Le, Utf32Be, Ansi }
 
 /// <summary>Line-ending conventions the editor can open and write back unchanged.</summary>
 public enum LineEnding { Lf, CrLf, Cr }
@@ -26,13 +26,25 @@ public static class TextFileCodec
     private static readonly UTF8Encoding Utf8Body = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly UnicodeEncoding Utf16LeBody = new(bigEndian: false, byteOrderMark: false);
     private static readonly UnicodeEncoding Utf16BeBody = new(bigEndian: true, byteOrderMark: false);
+    private static readonly UTF32Encoding Utf32LeBody = new(bigEndian: false, byteOrderMark: false, throwOnInvalidCharacters: false);
+    private static readonly UTF32Encoding Utf32BeBody = new(bigEndian: true, byteOrderMark: false, throwOnInvalidCharacters: false);
     private static readonly byte[] Utf8BomBytes = { 0xEF, 0xBB, 0xBF };
     private static readonly byte[] Utf16LeBomBytes = { 0xFF, 0xFE };
     private static readonly byte[] Utf16BeBomBytes = { 0xFE, 0xFF };
+    private static readonly byte[] Utf32LeBomBytes = { 0xFF, 0xFE, 0x00, 0x00 };
+    private static readonly byte[] Utf32BeBomBytes = { 0x00, 0x00, 0xFE, 0xFF };
     private static readonly Encoding Ansi = ResolveAnsi();
 
     public static (string Text, TextFileEncoding Encoding) Decode(byte[] bytes)
     {
+        if (StartsWith(bytes, Utf32LeBomBytes))
+        {
+            return (Utf32LeBody.GetString(bytes, Utf32LeBomBytes.Length, bytes.Length - Utf32LeBomBytes.Length), TextFileEncoding.Utf32Le);
+        }
+        if (StartsWith(bytes, Utf32BeBomBytes))
+        {
+            return (Utf32BeBody.GetString(bytes, Utf32BeBomBytes.Length, bytes.Length - Utf32BeBomBytes.Length), TextFileEncoding.Utf32Be);
+        }
         if (StartsWith(bytes, Utf8BomBytes))
         {
             return (Utf8Body.GetString(bytes, Utf8BomBytes.Length, bytes.Length - Utf8BomBytes.Length), TextFileEncoding.Utf8Bom);
@@ -67,6 +79,8 @@ public static class TextFileCodec
             TextFileEncoding.Utf8Bom => Concat(Utf8BomBytes, Utf8Body.GetBytes(body)),
             TextFileEncoding.Utf16Le => Concat(Utf16LeBomBytes, Utf16LeBody.GetBytes(body)),
             TextFileEncoding.Utf16Be => Concat(Utf16BeBomBytes, Utf16BeBody.GetBytes(body)),
+            TextFileEncoding.Utf32Le => Concat(Utf32LeBomBytes, Utf32LeBody.GetBytes(body)),
+            TextFileEncoding.Utf32Be => Concat(Utf32BeBomBytes, Utf32BeBody.GetBytes(body)),
             TextFileEncoding.Ansi => Ansi.GetBytes(body),
             _ => Utf8Body.GetBytes(body),
         };
@@ -154,6 +168,8 @@ public static class TextFileCodec
             TextFileEncoding.Utf8Bom => "UTF-8 BOM",
             TextFileEncoding.Utf16Le => "UTF-16 LE",
             TextFileEncoding.Utf16Be => "UTF-16 BE",
+            TextFileEncoding.Utf32Le => "UTF-32 LE",
+            TextFileEncoding.Utf32Be => "UTF-32 BE",
             TextFileEncoding.Ansi => "ANSI",
             _ => "UTF-8",
         };

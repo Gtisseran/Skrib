@@ -279,6 +279,11 @@ namespace Skrib
                 CaptureActiveTab();
                 if (!proceed)
                 {
+                    if (_tabs.ActiveIndex != original)
+                    {
+                        _tabs.SetActive(original);
+                        ApplyActiveTabToUi();
+                    }
                     return false;
                 }
             }
